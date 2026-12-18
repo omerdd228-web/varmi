@@ -388,7 +388,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'varmi_proto_state_v3';
+    const STORAGE_KEY = 'varmi_proto_state_v4';
     const MY_REQ_KEY = 'varmi_my_req_ids_v1';
     const SUPABASE_URL = 'https://bdvtyaimrpjgseymcdtb.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Vqf0n74NhSdKFtdggLyQdw_5XTy2DKh';
@@ -942,8 +942,8 @@
 
     function getTrustLevel() {
       const c = state.newAccountSim ? 0 : (state.profile.completedCount || 0);
-      if (c >= 10) return { level: 3, label: 'Onaylı Komşu', canHighValue: true };
-      if (c >= 3) return { level: 2, label: 'Güvenilir Komşu', canHighValue: true };
+      if (c >= 11) return { level: 3, label: 'Onaylı Komşu', canHighValue: true };
+      if (c >= 6) return { level: 2, label: 'Güvenilir Komşu', canHighValue: true };
       return { level: 1, label: 'Yeni Hesap', canHighValue: false };
     }
 
@@ -984,18 +984,14 @@
       ],
       blockedOwners: [],
       profile: {
-        name: 'Mert Y.',
+        name: 'Yeni Komşu',
         verified: true,
         phoneVerified: true,
-        emergencyContact: 'Zeynep Y. (0532 ••• •• 14)',
-        trustScore: 4.9,
-        completedCount: 12,
-        tags: ['Alet Çantası', 'Mutfak', 'Kamp'],
-        badges: [
-          { label: 'Hızır gibi yetişti', count: 4 },
-          { label: 'Tertemiz teslim', count: 5 },
-          { label: 'Çay borcum olsun', count: 3 }
-        ]
+        emergencyContact: '',
+        trustScore: 5.0,
+        completedCount: 0,
+        tags: [],
+        badges: []
       },
       requests: [
         {
@@ -1826,9 +1822,9 @@
           <div class="flex items-center justify-between text-[12.5px] pt-1 border-t border-black/5">
             <div>
               <div class="font-semibold text-[#1c2520]">Acil Durum Kişisi</div>
-              <div class="text-[#66706a] text-[11.5px]">${escapeHtml(state.profile.emergencyContact)}</div>
+              <div class="text-[#66706a] text-[11.5px]">${state.profile.emergencyContact ? escapeHtml(state.profile.emergencyContact) : 'Henüz eklenmedi'}</div>
             </div>
-            <button id="edit-emergency-btn" type="button" class="text-[12px] font-semibold text-[#2f6f4e]">Değiştir</button>
+            <button id="edit-emergency-btn" type="button" class="text-[12px] font-semibold text-[#2f6f4e]">${state.profile.emergencyContact ? 'Değiştir' : 'Ekle'}</button>
           </div>
           <div class="flex items-center justify-between text-[12.5px] pt-2 border-t border-black/5">
             <div>
@@ -1868,13 +1864,27 @@
               <div class="text-[12px] text-[#66706a]">Zamanında ve sorunsuz teslim</div>
             </div>
           </div>
-          <div class="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-black/5">
-            ${(state.profile.badges || []).map(b => `
-              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#f7f5f0] text-[11.5px] font-semibold text-[#1c2520]">
-                <span>${escapeHtml(b.label)}</span>
-                <span class="text-[#2f6f4e]">×${b.count}</span>
-              </span>
-            `).join('')}
+          <div class="mt-3 pt-3 border-t border-black/5">
+            ${(state.profile.badges || []).length > 0 ? `
+              <div class="flex flex-wrap gap-1.5">
+                ${(state.profile.badges || []).map(b => `
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#f7f5f0] text-[11.5px] font-semibold text-[#1c2520]">
+                    <span>${escapeHtml(b.label)}</span>
+                    <span class="text-[#2f6f4e]">×${b.count}</span>
+                  </span>
+                `).join('')}
+              </div>
+            ` : `
+              <div class="text-[11.5px] text-[#7c8580]">İlk ödünç teslimlerinden sonra rozetlerin burada görünecek.</div>
+            `}
+            <div class="text-[11px] font-semibold text-[#2f6f4e] mt-2">
+              ${(() => {
+                const c = state.newAccountSim ? 0 : (state.profile.completedCount || 0);
+                if (c >= 11) return 'En yüksek seviye: Sv.3 · Onaylı Komşu (11+)';
+                if (c >= 6) return 'Sv.3 Onaylı Komşu için ' + (11 - c) + ' ödünç kaldı (11+)';
+                return 'Sv.2 Güvenilir Komşu için ' + (6 - c) + ' ödünç kaldı (6–10)';
+              })()}
+            </div>
           </div>
         </div>
 
@@ -2093,7 +2103,7 @@
                 <div class="flex items-center justify-between gap-2.5 pt-2.5 border-t border-black/5">
                   <div>
                     <div class="text-[13px] font-bold text-[#1c2520]">Yeni Hesap Limiti</div>
-                    <div class="text-[11.5px] text-[#66706a]">Değerli eşyalara Seviye 2+ sınırı</div>
+                    <div class="text-[11.5px] text-[#66706a]">Değerli eşyalara Sv.2+ sınırı (6+ ödünç)</div>
                   </div>
                   <button id="modal-tier-toggle" type="button" class="w-11 h-6 rounded-full p-0.5 flex-shrink-0 transition ${state.newAccountSim ? 'bg-[#c25b3f]' : 'bg-[#d5d1c8]'}">
                     <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.newAccountSim ? 'translate-x-5' : 'translate-x-0'}"></div>
