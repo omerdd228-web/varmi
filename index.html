@@ -388,7 +388,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'varmi_proto_state_v5';
+    const STORAGE_KEY = 'varmi_proto_state_v6';
     const MY_REQ_KEY = 'varmi_my_req_ids_v1';
     const SUPABASE_URL = 'https://bdvtyaimrpjgseymcdtb.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Vqf0n74NhSdKFtdggLyQdw_5XTy2DKh';
@@ -581,8 +581,10 @@
 
         if (!error && data) {
           state.profile.name = data.display_name || state.profile.name;
-          state.profile.trustScore = Number(data.trust_score ?? 5.0);
-          state.profile.completedCount = Number(data.completed_count ?? 0);
+          const cc = Number(data.completed_count ?? 0);
+          const ts = data.trust_score != null ? Number(data.trust_score) : 0;
+          state.profile.completedCount = cc;
+          state.profile.trustScore = (cc > 0 && ts > 0) ? ts : null;
           state.profile.emergencyContact = data.emergency_contact || '';
           if (Array.isArray(data.tags)) state.profile.tags = data.tags;
           if (Array.isArray(data.badges)) state.profile.badges = data.badges;
@@ -595,7 +597,7 @@
           await sbClient.from('profiles').upsert({
             id: user.id,
             display_name: fallbackName,
-            trust_score: 5.0,
+            trust_score: 0,
             completed_count: 0,
             emergency_contact: state.profile.emergencyContact || '',
             tags: state.profile.tags || [],
@@ -613,7 +615,7 @@
         await sbClient.from('profiles').upsert({
           id: currentUser.id,
           display_name: state.profile.name,
-          trust_score: state.profile.trustScore,
+          trust_score: state.profile.trustScore != null ? state.profile.trustScore : 0,
           completed_count: state.profile.completedCount,
           emergency_contact: state.profile.emergencyContact || '',
           tags: state.profile.tags || [],
@@ -882,6 +884,9 @@
               renderAuthGate();
             } else if (event === 'SIGNED_OUT') {
               currentUser = null;
+              state.profile = structuredClone(DEFAULT_STATE.profile);
+              state.history = [];
+              saveState();
               authMode = 'login';
               authLoading = false;
               render();
@@ -891,9 +896,20 @@
 
         try {
           const { data: sessionData } = await withTimeout(sbClient.auth.getSession(), 8000);
-          if (sessionData && sessionData.session && sessionData.session.user) {
-            currentUser = sessionData.session.user;
-            loadUserProfile(currentUser).catch(() => {});
+          if (sessionData && sessionData.session) {
+            const { data: userData, error: userErr } = await withTimeout(sbClient.auth.getUser(), 8000);
+            if (!userErr && userData && userData.user) {
+              currentUser = userData.user;
+              loadUserProfile(currentUser).catch(() => {});
+            } else {
+              // Hesap Supabase'ten silinmiş veya oturum geçersiz: yerel tokenı temizle
+              try { await sbClient.auth.signOut({ scope: 'local' }); } catch (e2) {}
+              currentUser = null;
+              state.profile = structuredClone(DEFAULT_STATE.profile);
+              state.history = [];
+              saveState();
+              render();
+            }
           }
         } catch (e) {}
 
@@ -1062,7 +1078,7 @@
         verified: true,
         phoneVerified: true,
         emergencyContact: '',
-        trustScore: 5.0,
+        trustScore: null,
         completedCount: 0,
         tags: [],
         badges: []
@@ -1873,7 +1889,7 @@
           <div class="flex items-center gap-2 mt-1.5 flex-wrap justify-center">
             <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#2f6f4e] text-white text-[13px] font-semibold shadow-sm">
               <i data-lucide="star" class="w-3.5 h-3.5 fill-current"></i>
-              <span>Güven Puanı ${state.profile.trustScore.toFixed(1)}</span>
+              <span>${(state.profile.completedCount > 0 && state.profile.trustScore != null && state.profile.trustScore > 0) ? 'Güven Puanı ' + Number(state.profile.trustScore).toFixed(1) : 'Henüz puan yok'}</span>
             </div>
             <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#e6f0ea] text-[#2f6f4e] text-[12px] font-semibold">
               Sv.${getTrustLevel().level} · ${escapeHtml(getTrustLevel().label)}
@@ -2595,9 +2611,15 @@
       if (!Array.isArray(item.reviews)) item.reviews = [];
       item.reviews.unshift({ stars, tag: badgeLabel, note: reviewNote, by: state.profile.name });
       upsertRequestDb(item);
-      state.profile.completedCount += 1;
-      const delta = stars >= 4 ? 0.05 : stars === 3 ? 0 : -0.1;
-      state.profile.trustScore = Math.max(1.0, Math.min(5.0, Math.round((state.profile.trustScore + delta) * 10) / 10));
+      const prevCount = Number(state.profile.completedCount || 0);
+      const prevScore = state.profile.trustScore != null ? Number(state.profile.trustScore) : 0;
+      state.profile.completedCount = prevCount + 1;
+      if (prevCount === 0 || prevScore <= 0) {
+        state.profile.trustScore = stars;
+      } else {
+        const avg = ((prevScore * prevCount) + stars) / (prevCount + 1);
+        state.profile.trustScore = Math.max(1.0, Math.min(5.0, Math.round(avg * 10) / 10));
+      }
 
       if (stars >= 4) {
         if (!Array.isArray(state.profile.badges)) state.profile.badges = [];
@@ -2899,7 +2921,7 @@
             duration,
             urgent,
             owner: state.profile.name,
-            ownerScore: state.profile.trustScore,
+            ownerScore: state.profile.trustScore != null ? state.profile.trustScore : 0,
             verified: true,
             meetingPoint,
             meetingLat: pendingCreateCoords.lat,
@@ -3329,6 +3351,9 @@
         logoutBtn.addEventListener('click', async () => {
           if (sbClient) { try { await sbClient.auth.signOut(); } catch (e) {} }
           currentUser = null;
+          state.profile = structuredClone(DEFAULT_STATE.profile);
+          state.history = [];
+          saveState();
           authMode = 'login';
           authErrorMsg = '';
           authSuccessMsg = '';
