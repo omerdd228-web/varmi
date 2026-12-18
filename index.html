@@ -383,6 +383,7 @@
 
       <div id="modal-root"></div>
       <div id="onboarding-root"></div>
+      <div id="auth-root"></div>
     </main>
   </div>
 
@@ -394,6 +395,11 @@
 
     let sbClient = null;
     let dbStatus = 'connecting'; // 'live' | 'offline' | 'connecting'
+    let currentUser = null;
+    let authMode = 'login'; // 'login' | 'signup'
+    let guestBypass = false;
+    let authErrorMsg = '';
+    let authLoading = false;
     let myReqIds = (() => {
       try { return JSON.parse(localStorage.getItem(MY_REQ_KEY) || '[]'); } catch (e) { return []; }
     })();
@@ -432,7 +438,8 @@
         checkinEndsAt: row.checkin_ends_at ? Number(row.checkin_ends_at) : null,
         returnDueAt: row.return_due_at ? Number(row.return_due_at) : null,
         sharedWithContact: Boolean(row.shared_with_contact),
-        isMine: myReqIds.includes(row.id)
+        ownerId: row.owner_id || null,
+        isMine: (currentUser && row.owner_id === currentUser.id) || myReqIds.includes(row.id)
       };
     }
 
@@ -465,7 +472,8 @@
         reviews: Array.isArray(r.reviews) ? r.reviews : [],
         checkin_ends_at: r.checkinEndsAt || null,
         return_due_at: r.returnDueAt || null,
-        shared_with_contact: Boolean(r.sharedWithContact)
+        shared_with_contact: Boolean(r.sharedWithContact),
+        owner_id: r.ownerId || (currentUser ? currentUser.id : null)
       };
     }
 
@@ -481,6 +489,175 @@
       try {
         await sbClient.from('requests').delete().eq('id', id);
       } catch (e) {}
+    }
+
+    async function loadUserProfile(user) {
+      if (!sbClient || !user) return;
+      try {
+        try {
+          const { data: sessionData } = await sbClient.auth.getSession();
+          if (sessionData && sessionData.session && sessionData.session.user) {
+            currentUser = sessionData.session.user;
+            await loadUserProfile(currentUser);
+          }
+        } catch (e) {}
+
+        const { data, error } = await sbClient
+          .from('profiles')
+          .select('*')
+          .eq('id', user.id)
+          .maybeSingle();
+
+        if (!error && data) {
+          state.profile.name = data.display_name || state.profile.name;
+          state.profile.trustScore = Number(data.trust_score ?? 5.0);
+          state.profile.completedCount = Number(data.completed_count ?? 0);
+          state.profile.emergencyContact = data.emergency_contact || state.profile.emergencyContact;
+          if (Array.isArray(data.tags)) state.profile.tags = data.tags;
+          saveState();
+        } else if (!error && !data) {
+          const fallbackName = (user.user_metadata && user.user_metadata.display_name) || (user.email ? user.email.split('@')[0] : 'Komşu');
+          state.profile.name = fallbackName;
+          await sbClient.from('profiles').upsert({
+            id: user.id,
+            display_name: fallbackName,
+            trust_score: 5.0,
+            completed_count: 0,
+            emergency_contact: state.profile.emergencyContact,
+            tags: state.profile.tags
+          });
+          saveState();
+        }
+      } catch (e) {}
+    }
+
+    async function saveUserProfileDb() {
+      if (!sbClient || !currentUser) return;
+      try {
+        await sbClient.from('profiles').upsert({
+          id: currentUser.id,
+          display_name: state.profile.name,
+          trust_score: state.profile.trustScore,
+          completed_count: state.profile.completedCount,
+          emergency_contact: state.profile.emergencyContact,
+          tags: state.profile.tags
+        });
+      } catch (e) {}
+    }
+
+    function renderAuthGate() {
+      const root = document.getElementById('auth-root');
+      if (!root) return;
+      if (currentUser || guestBypass) {
+        root.innerHTML = '';
+        return;
+      }
+      const isSignup = authMode === 'signup';
+      root.innerHTML = `
+        <div class="absolute inset-0 z-50 bg-[#f7f5f0] flex flex-col justify-between p-6 overflow-y-auto">
+          <div class="pt-6 text-center">
+            <div class="w-14 h-14 rounded-2xl bg-[#1d392d] text-[#7fd1a4] flex items-center justify-center mx-auto mb-3 shadow">
+              <i data-lucide="shield-check" class="w-7 h-7"></i>
+            </div>
+            <h1 class="text-[28px] font-extrabold tracking-tight text-[#1c2520]">Var mı?</h1>
+            <p class="text-[13px] text-[#66706a] mt-1">Güvenli mahalle mikro-ödünç ağı</p>
+          </div>
+
+          <div class="my-auto py-4">
+            <div class="grid grid-cols-2 gap-1 p-1 bg-[#ece8df] rounded-2xl mb-4">
+              <button type="button" id="auth-tab-login" class="py-2 rounded-xl text-[13px] font-semibold transition ${!isSignup ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">Giriş Yap</button>
+              <button type="button" id="auth-tab-signup" class="py-2 rounded-xl text-[13px] font-semibold transition ${isSignup ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">Kayıt Ol</button>
+            </div>
+
+            ${authErrorMsg ? `<div class="mb-3 px-3 py-2 rounded-xl bg-[#fef3f2] border border-[#b42318]/20 text-[#b42318] text-[12px] font-semibold">${escapeHtml(authErrorMsg)}</div>` : ''}
+
+            <form id="auth-form" class="space-y-3">
+              ${isSignup ? `
+                <div>
+                  <label class="block text-[12px] font-semibold text-[#525b55] mb-1">Adın Soyadın (veya Kısa Ad)</label>
+                  <input id="auth-name" type="text" required maxlength="28" placeholder="Örn: Ömer D." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
+                </div>
+              ` : ''}
+              <div>
+                <label class="block text-[12px] font-semibold text-[#525b55] mb-1">E-posta</label>
+                <input id="auth-email" type="email" required placeholder="ornek@mail.com" class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
+              </div>
+              <div>
+                <label class="block text-[12px] font-semibold text-[#525b55] mb-1">Şifre</label>
+                <input id="auth-password" type="password" required minlength="6" placeholder="En az 6 karakter" class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
+              </div>
+              <button type="submit" class="btn-primary w-full py-3.5 text-[15px] mt-1" ${authLoading ? 'disabled' : ''}>
+                ${authLoading ? 'Bekleyin...' : isSignup ? 'Hesap Oluştur' : 'Giriş Yap'}
+              </button>
+            </form>
+          </div>
+
+          <div class="pb-2 text-center">
+            <button id="auth-guest-btn" type="button" class="text-[12.5px] font-semibold text-[#66706a] hover:text-[#1c2520] py-2">
+              Şimdilik misafir olarak göz at
+            </button>
+          </div>
+        </div>
+      `;
+      lucide.createIcons({ nodes: [root] });
+
+      const tabLogin = document.getElementById('auth-tab-login');
+      const tabSignup = document.getElementById('auth-tab-signup');
+      if (tabLogin) tabLogin.addEventListener('click', () => { authMode = 'login'; authErrorMsg = ''; renderAuthGate(); });
+      if (tabSignup) tabSignup.addEventListener('click', () => { authMode = 'signup'; authErrorMsg = ''; renderAuthGate(); });
+
+      const guestBtn = document.getElementById('auth-guest-btn');
+      if (guestBtn) guestBtn.addEventListener('click', () => { guestBypass = true; renderAuthGate(); render(); });
+
+      const form = document.getElementById('auth-form');
+      if (form) {
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!sbClient) {
+            authErrorMsg = 'Veritabanı bağlantısı hazır değil. Misafir modunu deneyebilirsin.';
+            renderAuthGate();
+            return;
+          }
+          const email = document.getElementById('auth-email').value.trim();
+          const password = document.getElementById('auth-password').value;
+          const nameEl = document.getElementById('auth-name');
+          const displayName = nameEl ? nameEl.value.trim() : '';
+
+          authLoading = true;
+          authErrorMsg = '';
+          renderAuthGate();
+
+          try {
+            if (authMode === 'signup') {
+              const { data, error } = await sbClient.auth.signUp({
+                email,
+                password,
+                options: { data: { display_name: displayName || email.split('@')[0] } }
+              });
+              if (error) throw error;
+              if (data.session && data.user) {
+                currentUser = data.user;
+                await loadUserProfile(currentUser);
+                showToast('Hoş geldin ' + state.profile.name + '!');
+              } else {
+                authErrorMsg = 'Kayıt oluşturuldu! E-postanı onayla veya Supabase Auth ayarından "Confirm email" seçeneğini kapat.';
+              }
+            } else {
+              const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+              if (error) throw error;
+              currentUser = data.user;
+              await loadUserProfile(currentUser);
+              showToast('Tekrar hoş geldin ' + state.profile.name + '!');
+            }
+          } catch (err) {
+            authErrorMsg = (err && err.message) ? err.message : 'Giriş yapılamadı. Bilgilerini kontrol et.';
+          } finally {
+            authLoading = false;
+            renderAuthGate();
+            render();
+          }
+        });
+      }
     }
 
     async function initSupabase() {
@@ -1565,6 +1742,17 @@
           <span>3 Kartlık Uygulama Tanıtımını Gör</span>
         </button>
 
+        <div class="card p-3.5 mt-4 flex items-center justify-between gap-2 text-[12.5px]">
+          <div class="min-w-0">
+            <div class="font-bold text-[#1c2520] truncate">${currentUser ? escapeHtml(currentUser.email || 'Hesap aktif') : 'Misafir Modu'}</div>
+            <div class="text-[11px] text-[#66706a]">${currentUser ? 'Bulut profilin senkronize' : 'Giriş yaparak profilini kaydet'}</div>
+          </div>
+          ${currentUser
+            ? `<button id="logout-btn" type="button" class="px-3 py-1.5 rounded-lg bg-[#fef3f2] text-[#b42318] font-semibold text-[12px] flex-shrink-0">Çıkış Yap</button>`
+            : `<button id="open-login-btn" type="button" class="btn-primary px-3 py-1.5 text-[12px] flex-shrink-0">Giriş Yap</button>`
+          }
+        </div>
+
         <button id="reset-demo-btn" type="button" class="w-full mt-6 py-2.5 text-[12px] font-semibold text-[#7c8580] hover:text-[#c25b3f] transition">
           Demo verilerini sıfırla
         </button>
@@ -2167,6 +2355,7 @@
       }
 
       const shortNote = reviewNote ? ` · "${reviewNote}"` : '';
+      saveUserProfileDb();
       state.history.unshift({
         id: 'h-' + Date.now(),
         title: item.title,
@@ -2466,6 +2655,7 @@
             isPublicPoint: meetingPoint !== 'Apartman Kapısı',
             note,
             status: 'open',
+            ownerId: currentUser ? currentUser.id : null,
             isMine: true,
             messages: [],
             checkinEndsAt: null,
@@ -2518,6 +2708,7 @@
           if (nameVal) state.profile.name = nameVal;
           if (emVal) state.profile.emergencyContact = emVal;
           saveState();
+          saveUserProfileDb();
           activeModal = null;
           render();
           showToast('Profil ve güvenlik bilgisi güncellendi');
@@ -2782,6 +2973,7 @@
             state.profile.tags.push(tag);
           }
           saveState();
+          saveUserProfileDb();
           render();
         });
       });
@@ -2864,6 +3056,29 @@
           onboardingStep = 0;
           state.onboardingSeen = false;
           renderOnboarding();
+        });
+      }
+
+      const logoutBtn = document.getElementById('logout-btn');
+      if (logoutBtn) {
+        logoutBtn.addEventListener('click', async () => {
+          if (sbClient) { try { await sbClient.auth.signOut(); } catch (e) {} }
+          currentUser = null;
+          guestBypass = false;
+          authMode = 'login';
+          authErrorMsg = '';
+          render();
+          showToast('Çıkış yapıldı');
+        });
+      }
+
+      const openLoginBtn = document.getElementById('open-login-btn');
+      if (openLoginBtn) {
+        openLoginBtn.addEventListener('click', () => {
+          guestBypass = false;
+          authMode = 'login';
+          authErrorMsg = '';
+          renderAuthGate();
         });
       }
 
@@ -2955,6 +3170,7 @@
       bindContentEvents();
       renderModal();
       renderOnboarding();
+      renderAuthGate();
     }
 
     document.querySelectorAll('.nav-btn').forEach(btn => {
