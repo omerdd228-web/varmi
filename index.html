@@ -404,6 +404,54 @@
   <script>
     const STORAGE_KEY = 'varmi_proto_state_v7';
     const MY_REQ_KEY = 'varmi_my_req_ids_v1';
+    const APPLIED_RATINGS_KEY = 'varmi_applied_ratings_v1';
+    function getAppliedRatings() {
+      try { return JSON.parse(localStorage.getItem(APPLIED_RATINGS_KEY) || '[]'); } catch (e) { return []; }
+    }
+    function applyIncomingRatings() {
+      if (!currentUser || !Array.isArray(state.requests)) return;
+      const applied = getAppliedRatings();
+      let changed = false;
+      state.requests.forEach(item => {
+        if (!item || !item.isMine || item.status !== 'done') return;
+        if (applied.includes(item.id)) return;
+        const latestReview = Array.isArray(item.reviews) && item.reviews.length > 0 ? item.reviews[0] : null;
+        if (!latestReview || latestReview.stars == null) return;
+        const stars = Number(latestReview.stars);
+        const badgeLabel = latestReview.tag || 'Teşekkürler';
+        const reviewNote = latestReview.note || '';
+        const prevCount = Number(state.profile.completedCount || 0);
+        const prevScore = state.profile.trustScore != null ? Number(state.profile.trustScore) : 0;
+        state.profile.completedCount = prevCount + 1;
+        if (prevCount === 0 || prevScore <= 0) {
+          state.profile.trustScore = stars;
+        } else {
+          const avg = ((prevScore * prevCount) + stars) / (prevCount + 1);
+          state.profile.trustScore = Math.max(1.0, Math.min(5.0, Math.round(avg * 10) / 10));
+        }
+        if (stars >= 4) {
+          if (!Array.isArray(state.profile.badges)) state.profile.badges = [];
+          const existing = state.profile.badges.find(b => b.label === badgeLabel);
+          if (existing) existing.count += 1;
+          else state.profile.badges.unshift({ label: badgeLabel, count: 1 });
+        }
+        const shortNote = reviewNote ? ` · "${reviewNote}"` : '';
+        if (!Array.isArray(state.history)) state.history = [];
+        state.history.unshift({
+          id: 'h-' + item.id,
+          title: item.title,
+          meta: `${stars}★ · ${badgeLabel}${shortNote}`
+        });
+        applied.push(item.id);
+        changed = true;
+        showToast('Yeni değerlendirme aldın: ' + stars + '★ · ' + badgeLabel);
+      });
+      if (changed) {
+        try { localStorage.setItem(APPLIED_RATINGS_KEY, JSON.stringify(applied)); } catch (e) {}
+        saveUserProfileDb();
+        saveState();
+      }
+    }
     const SUPABASE_URL = 'https://bdvtyaimrpjgseymcdtb.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Vqf0n74NhSdKFtdggLyQdw_5XTy2DKh';
 
@@ -1038,6 +1086,7 @@
         }
 
         await loadShelfItemsDb();
+        applyIncomingRatings();
 
         dbStatus = 'live';
         render();
@@ -1062,6 +1111,7 @@
                 } else if (incoming.isMine && prevStatus === 'matched' && incoming.status === 'borrowed') {
                   showToast('Alış kodu onaylandı: ' + incoming.title);
                 } else if (incoming.isMine && prevStatus === 'borrowed' && incoming.status === 'done') {
+                  applyIncomingRatings();
                   showToast('İade tamamlandı: ' + incoming.title);
                 }
               } else if (payload.eventType === 'DELETE') {
@@ -2059,6 +2109,19 @@
               <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.nightModeActive ? 'translate-x-5' : 'translate-x-0'}"></div>
             </button>
           </div>
+          ${(state.blockedOwners || []).length > 0 ? `
+            <div class="pt-2 border-t border-black/5">
+              <div class="text-[12px] font-semibold text-[#1c2520] mb-1.5">Engellenen Komşular</div>
+              <div class="space-y-1.5">
+                ${(state.blockedOwners || []).map(name => `
+                  <div class="flex items-center justify-between gap-2 bg-[#f7f5f0] rounded-xl px-2.5 py-1.5 text-[12px]">
+                    <span class="font-medium text-[#1c2520] truncate">${escapeHtml(name)}</span>
+                    <button type="button" data-unblock-owner="${escapeHtml(name)}" class="text-[11px] font-semibold text-[#2f6f4e] flex-shrink-0">Engeli Kaldır</button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
         </div>
 
         <div class="mt-5">
@@ -2752,29 +2815,13 @@
       if (!Array.isArray(item.reviews)) item.reviews = [];
       item.reviews.unshift({ stars, tag: badgeLabel, note: reviewNote, by: state.profile.name });
       upsertRequestDb(item);
-      const prevCount = Number(state.profile.completedCount || 0);
-      const prevScore = state.profile.trustScore != null ? Number(state.profile.trustScore) : 0;
-      state.profile.completedCount = prevCount + 1;
-      if (prevCount === 0 || prevScore <= 0) {
-        state.profile.trustScore = stars;
-      } else {
-        const avg = ((prevScore * prevCount) + stars) / (prevCount + 1);
-        state.profile.trustScore = Math.max(1.0, Math.min(5.0, Math.round(avg * 10) / 10));
-      }
-
-      if (stars >= 4) {
-        if (!Array.isArray(state.profile.badges)) state.profile.badges = [];
-        const existing = state.profile.badges.find(b => b.label === badgeLabel);
-        if (existing) existing.count += 1;
-        else state.profile.badges.unshift({ label: badgeLabel, count: 1 });
-      }
-
-      const shortNote = reviewNote ? ` · "${reviewNote}"` : '';
+      // Lender closes the return: lender gets +1 completed lend count; rating goes to the borrower (item.isMine)!
+      state.profile.completedCount = Number(state.profile.completedCount || 0) + 1;
       if (!Array.isArray(state.history)) state.history = [];
       state.history.unshift({
         id: 'h-' + Date.now(),
         title: item.title,
-        meta: `${stars}★ · ${badgeLabel}${shortNote}`
+        meta: `İade alındı · Verdiğin puan: ${stars}★`
       });
       saveUserProfileDb();
       saveState();
@@ -2938,7 +2985,7 @@
           const inp = document.getElementById('handoff-pin-input');
           const expected = (item && item.pin) ? item.pin : '4821';
           if (!inp || inp.value.trim() !== expected) {
-            showToast('Veriş kodu eşleşmedi (Demo: ' + expected + ')');
+            showToast('Alış kodu eşleşmedi, kodu karşı taraftan tekrar kontrol et.');
             return;
           }
           item.status = 'borrowed';
@@ -2951,7 +2998,7 @@
           saveState();
           activeModal = null;
           render();
-          showToast('Veriş onaylandı · İade kodu oluşturuldu: ' + item.returnPin);
+          showToast('Alış onaylandı · İade kodun hazır: ' + item.returnPin);
         });
       }
 
@@ -2981,7 +3028,7 @@
           const expected = (item && item.returnPin) ? item.returnPin : '7319';
           const entered = (pinInp ? pinInp.value.trim() : '');
           if (entered !== expected) {
-            showToast('Teslim PIN kodu eşleşmedi (Demo: ' + expected + ')');
+            showToast('Alış kodu eşleşmedi, kodu karşı taraftan tekrar kontrol et.');
             return;
           }
           const noteInp = document.getElementById('thanks-note-input');
@@ -3432,6 +3479,17 @@
           renderModal();
         });
       }
+
+      content.querySelectorAll('[data-unblock-owner]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.unblockOwner;
+          state.blockedOwners = (state.blockedOwners || []).filter(n => n !== target);
+          saveState();
+          saveUserProfileDb();
+          render();
+          showToast(target + ' engeli kaldırıldı');
+        });
+      });
 
       const nightBtn = document.getElementById('night-toggle-btn');
       if (nightBtn) {
