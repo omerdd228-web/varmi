@@ -92,11 +92,25 @@
       }
       .phone-frame {
         max-width: 100%;
-        height: 100dvh;
+        height: 100svh;
+        min-height: 100svh;
         max-height: none;
         border: none;
         border-radius: 0;
         box-shadow: none;
+      }
+      .app-scroll {
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: calc(96px + env(safe-area-inset-bottom));
+      }
+      .nav-bar {
+        position: fixed !important;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: calc(68px + env(safe-area-inset-bottom));
+        padding-bottom: max(10px, env(safe-area-inset-bottom));
+        z-index: 40;
       }
       .phone-notch {
         display: none;
@@ -400,6 +414,7 @@
     let authErrorMsg = '';
     let authSuccessMsg = '';
     let authLoading = false;
+    let authChecked = false;
     let authListenerBound = false;
     let liveSyncStarted = false;
     let reqChannel = null;
@@ -600,6 +615,19 @@
       } catch (e) {}
     }
 
+    async function submitReportDb(item, reason) {
+      if (!sbClient || !currentUser || !item) return;
+      try {
+        await sbClient.from('reports').insert({
+          reporter_id: currentUser.id,
+          reported_owner: item.owner || 'Bilinmiyor',
+          reported_owner_id: item.ownerId || null,
+          request_id: item.id || null,
+          reason: reason || 'Diğer'
+        });
+      } catch (e) {}
+    }
+
     async function loadUserProfile(user) {
       if (!sbClient || !user) return;
       try {
@@ -620,6 +648,7 @@
           if (Array.isArray(data.tags)) state.profile.tags = data.tags;
           if (Array.isArray(data.badges)) state.profile.badges = data.badges;
           if (Array.isArray(data.history)) state.history = data.history;
+          if (Array.isArray(data.blocked_owners)) state.blockedOwners = data.blocked_owners;
           saveState();
           render();
         } else if (!error && !data) {
@@ -634,7 +663,8 @@
             emergency_contact: state.profile.emergencyContact || '',
             tags: state.profile.tags || [],
             badges: [],
-            history: []
+            history: [],
+            blocked_owners: []
           });
           saveState();
         }
@@ -653,7 +683,8 @@
           emergency_contact: state.profile.emergencyContact || '',
           tags: state.profile.tags || [],
           badges: state.profile.badges || [],
-          history: (state.history || []).slice(0, 20)
+          history: (state.history || []).slice(0, 20),
+          blocked_owners: state.blockedOwners || []
         });
       } catch (e) {}
     }
@@ -704,12 +735,27 @@
         root.innerHTML = '';
         return;
       }
+      if (!authChecked && !currentUser) {
+        root.innerHTML = `
+          <div class="fixed inset-0 z-50 bg-[#1d392d] flex flex-col items-center justify-center p-6 text-center">
+            <div class="w-16 h-16 rounded-2xl bg-white/10 text-[#7fd1a4] flex items-center justify-center mb-3">
+              <i data-lucide="shield-check" class="w-8 h-8"></i>
+            </div>
+            <div class="text-[26px] font-extrabold tracking-tight text-white">Var mı?</div>
+            <div class="text-[12.5px] text-white/70 mt-1">Oturum kontrol ediliyor...</div>
+          </div>
+        `;
+        if (window.lucide && typeof lucide.createIcons === 'function') {
+          lucide.createIcons({ nodes: [root] });
+        }
+        return;
+      }
       const isSignup = authMode === 'signup';
       const isForgot = authMode === 'forgot';
       const isReset = authMode === 'reset';
 
       root.innerHTML = `
-        <div class="absolute inset-0 z-50 bg-[#f7f5f0] flex flex-col justify-between p-6 overflow-y-auto">
+        <div class="fixed sm:absolute inset-0 z-50 bg-[#f7f5f0] flex flex-col justify-between p-6 overflow-y-auto">
           <div class="pt-6 text-center">
             <div class="w-14 h-14 rounded-2xl bg-[#1d392d] text-[#7fd1a4] flex items-center justify-center mx-auto mb-3 shadow">
               <i data-lucide="shield-check" class="w-7 h-7"></i>
@@ -900,6 +946,8 @@
     async function initSupabase() {
       if (!window.supabase || typeof window.supabase.createClient !== 'function') {
         dbStatus = 'offline';
+        authChecked = true;
+        renderAuthGate();
         return;
       }
       try {
@@ -941,16 +989,20 @@
               currentUser = null;
               state.profile = structuredClone(DEFAULT_STATE.profile);
               state.history = [];
+              state.blockedOwners = [];
               saveState();
               render();
             }
           }
         } catch (e) {}
 
+        authChecked = true;
+        renderAuthGate();
         if (currentUser) {
           await startLiveSync();
         }
       } catch (e) {
+        authChecked = true;
         dbStatus = 'offline';
         render();
       }
@@ -2820,10 +2872,14 @@
           if (!activeModal || activeModal.type !== 'report') return;
           const item = state.requests.find(r => r.id === activeModal.id);
           if (item) {
+            if (!Array.isArray(state.blockedOwners)) state.blockedOwners = [];
             if (!state.blockedOwners.includes(item.owner)) state.blockedOwners.push(item.owner);
             item.status = 'open';
             item.checkinEndsAt = null;
             saveState();
+            saveUserProfileDb();
+            updateRequestDb(item);
+            submitReportDb(item, activeModal.reason);
             showToast(item.owner + ' engellendi ve şikâyet kaydedildi');
           }
           activeModal = null;
