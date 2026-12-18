@@ -512,11 +512,38 @@
       };
     }
 
-    async function upsertRequestDb(item) {
+    async function insertRequestDb(item) {
       if (!sbClient || !item) return;
       try {
-        await sbClient.from('requests').upsert(requestToDbRow(item));
-      } catch (e) {}
+        const { error } = await sbClient.from('requests').insert(requestToDbRow(item));
+        if (error) {
+          console.error('insertRequestDb error:', error);
+          showToast('Talep sunucuya kaydedilemedi: ' + (error.message || 'Hata'));
+        }
+      } catch (e) {
+        console.error('insertRequestDb exception:', e);
+      }
+    }
+
+    async function updateRequestDb(item) {
+      if (!sbClient || !item || !item.id) return;
+      try {
+        const row = requestToDbRow(item);
+        // Never overwrite owner_id or id on UPDATE (required for RLS req_update policy!)
+        delete row.id;
+        delete row.owner_id;
+        const { error } = await sbClient.from('requests').update(row).eq('id', item.id);
+        if (error) {
+          console.error('updateRequestDb error:', error);
+          showToast('Değişiklik senkronize edilemedi: ' + (error.message || 'Hata'));
+        }
+      } catch (e) {
+        console.error('updateRequestDb exception:', e);
+      }
+    }
+
+    async function upsertRequestDb(item) {
+      return updateRequestDb(item);
     }
 
     async function deleteRequestDb(id) {
@@ -970,6 +997,7 @@
               if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
                 const incoming = dbRowToRequest(payload.new);
                 const idx = state.requests.findIndex(r => r.id === incoming.id);
+                const prevStatus = idx >= 0 ? state.requests[idx].status : null;
                 const isBrandNew = idx < 0;
                 if (idx >= 0) state.requests[idx] = incoming;
                 else state.requests.unshift(incoming);
@@ -977,6 +1005,12 @@
                 render();
                 if (isBrandNew && !incoming.isMine) {
                   showToast('Yeni talep: ' + incoming.title);
+                } else if (incoming.isMine && prevStatus === 'open' && incoming.status === 'matched') {
+                  showToast('Eşleşme sağlandı: ' + incoming.title + ' — Ödünçler ekranına bak!');
+                } else if (incoming.isMine && prevStatus === 'matched' && incoming.status === 'borrowed') {
+                  showToast('Veriş kodu onaylandı: ' + incoming.title);
+                } else if (incoming.isMine && prevStatus === 'borrowed' && incoming.status === 'done') {
+                  showToast('İade tamamlandı: ' + incoming.title);
                 }
               } else if (payload.eventType === 'DELETE') {
                 const oldId = payload.old && payload.old.id;
@@ -2992,7 +3026,7 @@
           myReqIds.push(newReq.id);
           saveMyReqIds();
           state.requests.unshift(newReq);
-          upsertRequestDb(newReq);
+          insertRequestDb(newReq);
           state.selectedCategory = 'Tümü';
           state.activeTab = 'home';
           saveState();
