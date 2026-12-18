@@ -13,6 +13,8 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
       --bg-studio: #1d392d;
@@ -415,6 +417,9 @@
         ownerScore: Number(row.owner_score ?? 4.9),
         verified: row.verified !== false,
         meetingPoint: row.meeting_point || 'Site Güvenlik',
+        meetingLat: row.meeting_lat != null ? Number(row.meeting_lat) : 41.0428,
+        meetingLng: row.meeting_lng != null ? Number(row.meeting_lng) : 29.0094,
+        meetingHint: row.meeting_hint || '',
         isPublicPoint: row.is_public_point !== false,
         note: row.note || '',
         status: row.status || 'open',
@@ -446,6 +451,9 @@
         owner_score: Number(r.ownerScore ?? 4.9),
         verified: r.verified !== false,
         meeting_point: r.meetingPoint || 'Site Güvenlik',
+        meeting_lat: r.meetingLat != null ? Number(r.meetingLat) : null,
+        meeting_lng: r.meetingLng != null ? Number(r.meetingLng) : null,
+        meeting_hint: r.meetingHint || '',
         is_public_point: r.isPublicPoint !== false,
         note: r.note || '',
         status: r.status || 'open',
@@ -828,6 +836,69 @@
     let countdownInterval = null;
     const handoffPhotos = {};
     const expandedSafety = {};
+    let detailMap = null;
+    let createMap = null;
+    let createMarker = null;
+    let pendingCreateCoords = { lat: 41.0428, lng: 29.0094 };
+    const TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+
+    function mapsDirectionsUrl(lat, lng) {
+      const la = (lat != null && !Number.isNaN(Number(lat))) ? Number(lat) : 41.0428;
+      const ln = (lng != null && !Number.isNaN(Number(lng))) ? Number(lng) : 29.0094;
+      return `https://www.google.com/maps/dir/?api=1&destination=${la},${ln}&travelmode=walking`;
+    }
+
+    function destroyMaps() {
+      if (detailMap) { try { detailMap.remove(); } catch (e) {} detailMap = null; }
+      if (createMap) { try { createMap.remove(); } catch (e) {} createMap = null; createMarker = null; }
+    }
+
+    function initDetailMap(item) {
+      const el = document.getElementById('detail-leaflet-map');
+      if (!el || !window.L) return;
+      if (detailMap) { try { detailMap.remove(); } catch (e) {} detailMap = null; }
+      const lat = (item.meetingLat != null) ? Number(item.meetingLat) : 41.0428;
+      const lng = (item.meetingLng != null) ? Number(item.meetingLng) : 29.0094;
+      detailMap = L.map(el, { zoomControl: false, attributionControl: false }).setView([lat, lng], 16);
+      L.tileLayer(TILE_URL, { maxZoom: 19 }).addTo(detailMap);
+      L.circle([lat, lng], {
+        radius: 65,
+        color: '#2f6f4e',
+        weight: 1.5,
+        fillColor: '#2f6f4e',
+        fillOpacity: 0.14
+      }).addTo(detailMap);
+      L.circleMarker([lat, lng], {
+        radius: 7,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#2f6f4e',
+        fillOpacity: 1
+      }).addTo(detailMap).bindPopup(escapeHtml(item.meetingPoint));
+      setTimeout(() => { if (detailMap) detailMap.invalidateSize(); }, 180);
+    }
+
+    function initCreateMap() {
+      const el = document.getElementById('create-leaflet-map');
+      if (!el || !window.L) return;
+      if (createMap) { try { createMap.remove(); } catch (e) {} createMap = null; }
+      createMap = L.map(el, { zoomControl: true, attributionControl: false }).setView([pendingCreateCoords.lat, pendingCreateCoords.lng], 15);
+      L.tileLayer(TILE_URL, { maxZoom: 19 }).addTo(createMap);
+      createMarker = L.circleMarker([pendingCreateCoords.lat, pendingCreateCoords.lng], {
+        radius: 8,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#2f6f4e',
+        fillOpacity: 1
+      }).addTo(createMap);
+      createMap.on('click', (e) => {
+        pendingCreateCoords = { lat: Number(e.latlng.lat.toFixed(6)), lng: Number(e.latlng.lng.toFixed(6)) };
+        if (createMarker) createMarker.setLatLng(e.latlng);
+        const lbl = document.getElementById('create-coords-label');
+        if (lbl) lbl.textContent = 'Nokta seçildi (' + pendingCreateCoords.lat.toFixed(4) + ', ' + pendingCreateCoords.lng.toFixed(4) + ')';
+      });
+      setTimeout(() => { if (createMap) createMap.invalidateSize(); }, 180);
+    }
 
     function loadState() {
       try {
@@ -1238,6 +1309,11 @@
                         }
                       </div>
                       <p class="text-[12px] text-[#66706a] mt-0.5 truncate">${escapeHtml(item.owner)} · ${escapeHtml(item.meetingPoint)}</p>
+                      ${item.meetingHint ? `<p class="text-[11px] text-[#2f6f4e] font-medium mt-0.5 truncate">${escapeHtml(item.meetingHint)}</p>` : ''}
+                      <a href="${mapsDirectionsUrl(item.meetingLat, item.meetingLng)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 mt-1.5 px-2.5 py-1 rounded-lg bg-[#e6f0ea] text-[#2f6f4e] text-[11px] font-semibold">
+                        <i data-lucide="navigation" class="w-3 h-3"></i>
+                        <span>Haritada Yol Tarifi Aç</span>
+                      </a>
                     </div>
                     <button type="button" data-open-report="${escapeHtml(item.id)}" class="w-8 h-8 rounded-full bg-[#fef3f2] text-[#b42318] flex items-center justify-center flex-shrink-0" title="Şikâyet Et & Engelle" aria-label="Şikâyet Et ve Engelle">
                       <i data-lucide="flag" class="w-3.5 h-3.5"></i>
@@ -1497,6 +1573,7 @@
 
     function renderModal() {
       const root = document.getElementById('modal-root');
+      destroyMaps();
       if (!activeModal) {
         root.innerHTML = '';
         return;
@@ -1528,20 +1605,17 @@
                 </div>
               </div>
 
-              <div class="radar-zone">
-                <div class="radar-ring pulse w-28 h-28"></div>
-                <div class="radar-ring w-36 h-36"></div>
-                <div class="radar-ring w-52 h-52" style="border-style:dashed; opacity:0.45;"></div>
-                <div class="relative z-10 flex flex-col items-center">
-                  <div class="w-11 h-11 rounded-full bg-[#2f6f4e] text-white shadow-lg flex items-center justify-center">
-                    <i data-lucide="${item.isPublicPoint ? 'camera' : 'map-pin'}" class="w-5 h-5"></i>
+              <div class="rounded-2xl overflow-hidden border border-black/10 bg-[#ece8df]">
+                <div id="detail-leaflet-map" style="height:176px;width:100%;"></div>
+                <div class="bg-white px-3 py-2 flex items-center justify-between gap-2 text-[12px]">
+                  <div class="min-w-0">
+                    <div class="font-bold text-[#1c2520] truncate">${escapeHtml(item.meetingPoint)}</div>
+                    <div class="text-[11px] text-[#66706a] truncate">${item.meetingHint ? escapeHtml(item.meetingHint) : 'Kamusal buluşma noktası · Ev adresi gizli'}</div>
                   </div>
-                  <div class="mt-2 px-3 py-1 rounded-full bg-white/95 shadow-sm text-[12px] font-bold text-[#1c2520]">
-                    ${escapeHtml(item.meetingPoint)}
-                  </div>
-                  <div class="mt-1 text-[11px] font-medium text-[#525b55]">
-                    ${item.isPublicPoint ? 'Kamusal / aydınlık nokta · Adres gizli' : `Kapalı çevre · Yaklaşık ${item.distance} m`}
-                  </div>
+                  <a href="${mapsDirectionsUrl(item.meetingLat, item.meetingLng)}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-[#2f6f4e] text-white text-[11px] font-semibold flex items-center gap-1 flex-shrink-0">
+                    <i data-lucide="navigation" class="w-3 h-3"></i>
+                    <span>Yol Tarifi</span>
+                  </a>
                 </div>
               </div>
 
@@ -1917,6 +1991,23 @@
                   </select>
                 </div>
                 <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="text-[12px] font-semibold text-[#525b55]">Haritada Buluşma Noktası Seç</label>
+                    <button id="use-my-loc-btn" type="button" class="text-[11.5px] font-semibold text-[#2f6f4e] inline-flex items-center gap-1">
+                      <i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i>
+                      <span>Konumumu Kullan</span>
+                    </button>
+                  </div>
+                  <div class="rounded-xl overflow-hidden border border-black/10 bg-[#ece8df]">
+                    <div id="create-leaflet-map" style="height:150px;width:100%;"></div>
+                  </div>
+                  <div id="create-coords-label" class="text-[10.5px] text-[#66706a] mt-1">Haritaya dokunarak gerçek buluşma noktasını işaretle.</div>
+                </div>
+                <div>
+                  <label class="block text-[12px] font-semibold text-[#525b55] mb-1">Nokta tarifi (isteğe bağlı)</label>
+                  <input id="new-hint" type="text" maxlength="70" placeholder="Örn: Eczane tabelasının altı, sağdaki bank..." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2 text-[13px] focus:outline-none focus:border-[#2f6f4e]" />
+                </div>
+                <div>
                   <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Kısa not (isteğe bağlı)</label>
                   <input id="new-note" type="text" maxlength="90" placeholder="İşimi halledip hemen bırakırım." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[#2f6f4e]" />
                 </div>
@@ -2011,6 +2102,12 @@
       }
 
       lucide.createIcons({ nodes: [root] });
+      if (activeModal.type === 'detail') {
+        const it = state.requests.find(r => r.id === activeModal.id);
+        if (it) setTimeout(() => initDetailMap(it), 60);
+      } else if (activeModal.type === 'create') {
+        setTimeout(() => initCreateMap(), 60);
+      }
       bindModalEvents();
     }
 
@@ -2305,6 +2402,39 @@
         });
       });
 
+      const locBtn = document.getElementById('use-my-loc-btn');
+      if (locBtn) {
+        locBtn.addEventListener('click', () => {
+          if (!navigator.geolocation) {
+            showToast('Tarayıcı konum iznini desteklemiyor');
+            return;
+          }
+          locBtn.textContent = 'Alınıyor...';
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              pendingCreateCoords = {
+                lat: Number(pos.coords.latitude.toFixed(6)),
+                lng: Number(pos.coords.longitude.toFixed(6))
+              };
+              if (createMap && createMarker) {
+                createMap.setView([pendingCreateCoords.lat, pendingCreateCoords.lng], 16);
+                createMarker.setLatLng([pendingCreateCoords.lat, pendingCreateCoords.lng]);
+              }
+              const lbl = document.getElementById('create-coords-label');
+              if (lbl) lbl.textContent = 'Konumun alındı — ince ayar için haritaya dokunabilirsin.';
+              locBtn.innerHTML = '<i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i><span>Konumumu Kullan</span>';
+              lucide.createIcons({ nodes: [locBtn] });
+            },
+            () => {
+              showToast('Konum alınamadı, haritaya dokunarak seçebilirsin');
+              locBtn.innerHTML = '<i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i><span>Konumumu Kullan</span>';
+              lucide.createIcons({ nodes: [locBtn] });
+            },
+            { timeout: 8000 }
+          );
+        });
+      }
+
       const createForm = document.getElementById('create-form');
       if (createForm) {
         createForm.addEventListener('submit', (e) => {
@@ -2330,6 +2460,9 @@
             ownerScore: state.profile.trustScore,
             verified: true,
             meetingPoint,
+            meetingLat: pendingCreateCoords.lat,
+            meetingLng: pendingCreateCoords.lng,
+            meetingHint: (document.getElementById('new-hint') ? document.getElementById('new-hint').value.trim() : ''),
             isPublicPoint: meetingPoint !== 'Apartman Kapısı',
             note,
             status: 'open',
