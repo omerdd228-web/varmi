@@ -1814,8 +1814,12 @@
                       <div class="flex items-center gap-2 flex-wrap">
                         <h3 class="text-[16px] font-bold text-[#1c2520]">${escapeHtml(item.title)}</h3>
                         ${item.status === 'borrowed'
-                          ? `<span class="px-2 py-0.5 rounded-md bg-[#f6ede4] text-[#a8652e] text-[10.5px] font-mono font-bold">İade Kodu: ${escapeHtml(item.returnPin || '7319')}</span>`
-                          : `<span class="px-2 py-0.5 rounded-md bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-mono font-bold">Veriş Kodu: ${escapeHtml(item.pin || '4821')}</span>`
+                          ? (item.isMine
+                              ? `<span class="px-2 py-0.5 rounded-md bg-[#f6ede4] text-[#a8652e] text-[10.5px] font-mono font-bold">İade Kodu: ${escapeHtml(item.returnPin || '7319')}</span>`
+                              : `<span class="px-2 py-0.5 rounded-md bg-[#f6ede4] text-[#a8652e] text-[10.5px] font-semibold">İade Kodu bekleniyor</span>`)
+                          : (!item.isMine
+                              ? `<span class="px-2 py-0.5 rounded-md bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-mono font-bold">Veriş Kodu: ${escapeHtml(item.pin || '4821')}</span>`
+                              : `<span class="px-2 py-0.5 rounded-md bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-semibold">Veriş Kodu bekleniyor</span>`)
                         }
                       </div>
                       <p class="text-[12px] text-[#66706a] mt-0.5 truncate">${escapeHtml(item.owner)} · ${escapeHtml(item.meetingPoint)}</p>
@@ -1898,8 +1902,12 @@
                   <div class="grid grid-cols-2 gap-2 pt-1">
                     <button type="button" data-cancel-loan="${escapeHtml(item.id)}" class="btn-soft py-2 text-[12px]">${item.status === 'borrowed' ? 'Sorun Bildir' : 'İçime sinmedi · Çık'}</button>
                     ${item.status === 'borrowed'
-                      ? `<button type="button" data-open-thanks="${escapeHtml(item.id)}" class="btn-primary py-2 text-[12px]">İade Kodu Gir & Kapat</button>`
-                      : `<button type="button" data-open-handoff="${escapeHtml(item.id)}" class="btn-primary py-2 text-[12px]">Veriş Kodu Gir</button>`
+                      ? (!item.isMine
+                          ? `<button type="button" data-open-thanks="${escapeHtml(item.id)}" class="btn-primary py-2 text-[12px]">İade Kodu Gir & Kapat</button>`
+                          : `<div class="py-2 px-2 rounded-xl bg-[#f6ede4] text-[#a8652e] text-[11px] font-semibold flex items-center justify-center text-center leading-tight">Kodu geri alana söyle</div>`)
+                      : (item.isMine
+                          ? `<button type="button" data-open-handoff="${escapeHtml(item.id)}" class="btn-primary py-2 text-[12px]">Veriş Kodu Gir</button>`
+                          : `<div class="py-2 px-2 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] text-[11px] font-semibold flex items-center justify-center text-center leading-tight">Kodu teslim alana söyle</div>`)
                     }
                   </div>
                 </div>
@@ -2380,7 +2388,7 @@
               <div class="mt-4 bg-white border border-black/10 rounded-xl p-3 text-left">
                 <div class="flex items-center justify-between mb-1">
                   <label class="text-[12px] font-bold text-[#1c2520]">Veriş Kodu</label>
-                  <span class="text-[10.5px] font-mono text-[#2f6f4e]">Demo: ${escapeHtml(item.pin || '4821')}</span>
+                  <span class="text-[10.5px] font-medium text-[#66706a]">Eşyayı verenden al</span>
                 </div>
                 <input id="handoff-pin-input" type="text" inputmode="numeric" maxlength="4" placeholder="4 haneli veriş kodu" class="w-full bg-[#f7f5f0] border border-black/10 rounded-lg px-3 py-2 text-[15px] font-mono tracking-[0.25em] text-center focus:outline-none focus:border-[#2f6f4e]" />
               </div>
@@ -2418,7 +2426,7 @@
               <div class="mt-4 bg-white border border-black/10 rounded-xl p-3 text-left">
                 <div class="flex items-center justify-between mb-1">
                   <label class="text-[12px] font-bold text-[#1c2520]">4 Haneli İade Kodu</label>
-                  <span class="text-[10.5px] font-mono text-[#a8652e]">Demo: ${escapeHtml(item.returnPin || '7319')}</span>
+                  <span class="text-[10.5px] font-medium text-[#66706a]">İade edenden al</span>
                 </div>
                 <input id="thanks-pin-input" type="text" inputmode="numeric" maxlength="4" value="${escapeHtml(activeModal.pinInput || '')}" placeholder="Alıcının kodunu gir" class="w-full bg-[#f7f5f0] border border-black/10 rounded-lg px-3 py-2 text-[15px] font-mono tracking-[0.25em] text-center focus:outline-none focus:border-[#2f6f4e]" />
                 <p class="text-[10.5px] text-[#66706a] mt-1.5 text-center">Gerçek uygulamada bu kod yalnızca eşyayı alan kişinin telefonunda görünür.</p>
