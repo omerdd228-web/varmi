@@ -388,7 +388,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'varmi_proto_state_v6';
+    const STORAGE_KEY = 'varmi_proto_state_v7';
     const MY_REQ_KEY = 'varmi_my_req_ids_v1';
     const SUPABASE_URL = 'https://bdvtyaimrpjgseymcdtb.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Vqf0n74NhSdKFtdggLyQdw_5XTy2DKh';
@@ -581,6 +581,7 @@
 
         if (!error && data) {
           state.profile.name = data.display_name || state.profile.name;
+          state.profile.bio = data.bio || '';
           const cc = Number(data.completed_count ?? 0);
           const ts = data.trust_score != null ? Number(data.trust_score) : 0;
           state.profile.completedCount = cc;
@@ -597,6 +598,7 @@
           await sbClient.from('profiles').upsert({
             id: user.id,
             display_name: fallbackName,
+            bio: '',
             trust_score: 0,
             completed_count: 0,
             emergency_contact: state.profile.emergencyContact || '',
@@ -615,6 +617,7 @@
         await sbClient.from('profiles').upsert({
           id: currentUser.id,
           display_name: state.profile.name,
+          bio: state.profile.bio || '',
           trust_score: state.profile.trustScore != null ? state.profile.trustScore : 0,
           completed_count: state.profile.completedCount,
           emergency_contact: state.profile.emergencyContact || '',
@@ -941,10 +944,14 @@
             if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
               const incoming = dbRowToRequest(payload.new);
               const idx = state.requests.findIndex(r => r.id === incoming.id);
+              const isBrandNew = idx < 0;
               if (idx >= 0) state.requests[idx] = incoming;
               else state.requests.unshift(incoming);
               saveState();
               render();
+              if (isBrandNew && !incoming.isMine) {
+                showToast('Yeni talep: ' + incoming.title);
+              }
             } else if (payload.eventType === 'DELETE') {
               const oldId = payload.old && payload.old.id;
               if (oldId) {
@@ -1075,6 +1082,7 @@
       blockedOwners: [],
       profile: {
         name: 'Yeni Komşu',
+        bio: '',
         verified: true,
         phoneVerified: true,
         emergencyContact: '',
@@ -1463,6 +1471,10 @@
       } else {
         badge.classList.add('hidden');
       }
+      try {
+        const unread = getRelevantNotifications().filter(n => !(state.seenNotifIds || []).includes(n.id)).length;
+        document.title = unread > 0 ? `(${unread > 9 ? '9+' : unread}) Var mı?` : 'Var mı?';
+      } catch (e) {}
     }
 
     function normalizeMessages(msgs) {
@@ -1557,7 +1569,7 @@
             </button>
             <button id="open-notif-btn" type="button" class="relative w-9 h-9 rounded-full bg-white border border-black/10 flex items-center justify-center text-[#1c2520]" aria-label="Bildirimler">
               <i data-lucide="bell" class="w-4 h-4"></i>
-              ${unreadCount > 0 ? `<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#c25b3f]"></span>` : ''}
+              ${unreadCount > 0 ? `<span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#c25b3f] text-white text-[10px] font-bold flex items-center justify-center shadow-sm">${unreadCount > 9 ? '9+' : unreadCount}</span>` : ''}
             </button>
           </div>
         </header>
@@ -1886,6 +1898,7 @@
             ` : ''}
           </div>
           <h2 class="text-[22px] font-extrabold tracking-tight mt-3">${escapeHtml(state.profile.name)}</h2>
+          ${state.profile.bio ? `<p class="text-[12.5px] text-[#66706a] max-w-[260px] mt-1 leading-snug">${escapeHtml(state.profile.bio)}</p>` : ''}
           <div class="flex items-center gap-2 mt-1.5 flex-wrap justify-center">
             <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#2f6f4e] text-white text-[13px] font-semibold shadow-sm">
               <i data-lucide="star" class="w-3.5 h-3.5 fill-current"></i>
@@ -2547,8 +2560,12 @@
                   <input id="profile-name-input" type="text" required maxlength="28" value="${escapeHtml(state.profile.name)}" class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
                 </div>
                 <div>
-                  <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Acil Durum Kişisi</label>
-                  <input id="profile-emergency-input" type="text" required maxlength="45" value="${escapeHtml(state.profile.emergencyContact)}" class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
+                  <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Kısa Biyografi <span class="font-normal text-[#7c8580]">(isteğe bağlı)</span></label>
+                  <textarea id="profile-bio-input" rows="2" maxlength="140" placeholder="Örn: Beşiktaş'ta yaşıyorum, kamp ve el aletleri paylaşmayı severim." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[#2f6f4e] resize-none">${escapeHtml(state.profile.bio || '')}</textarea>
+                </div>
+                <div>
+                  <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Acil Durum Kişisi <span class="font-normal text-[#7c8580]">(isteğe bağlı)</span></label>
+                  <input id="profile-emergency-input" type="text" maxlength="45" placeholder="Örn: Ahmet Y. (0532 ••• •• 14)" value="${escapeHtml(state.profile.emergencyContact || '')}" class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
                 </div>
                 <button type="submit" class="btn-primary w-full py-3 text-[14.5px]">Kaydet</button>
               </form>
@@ -2989,9 +3006,12 @@
         profileForm.addEventListener('submit', (e) => {
           e.preventDefault();
           const nameVal = document.getElementById('profile-name-input').value.trim();
+          const bioEl = document.getElementById('profile-bio-input');
+          const bioVal = bioEl ? bioEl.value.trim() : '';
           const emVal = document.getElementById('profile-emergency-input').value.trim();
           if (nameVal) state.profile.name = nameVal;
-          if (emVal) state.profile.emergencyContact = emVal;
+          state.profile.bio = bioVal;
+          state.profile.emergencyContact = emVal;
           saveState();
           saveUserProfileDb();
           activeModal = null;
