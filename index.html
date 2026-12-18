@@ -12,6 +12,7 @@
   <title>Var mı? — Güvenli Mahalle Mikro-Ödünç</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg-studio: #1d392d;
@@ -385,6 +386,147 @@
 
   <script>
     const STORAGE_KEY = 'varmi_proto_state_v3';
+    const MY_REQ_KEY = 'varmi_my_req_ids_v1';
+    const SUPABASE_URL = 'https://bdvtyaimrpjgseymcdtb.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_Vqf0n74NhSdKFtdggLyQdw_5XTy2DKh';
+
+    let sbClient = null;
+    let dbStatus = 'connecting'; // 'live' | 'offline' | 'connecting'
+    let myReqIds = (() => {
+      try { return JSON.parse(localStorage.getItem(MY_REQ_KEY) || '[]'); } catch (e) { return []; }
+    })();
+
+    function saveMyReqIds() {
+      try { localStorage.setItem(MY_REQ_KEY, JSON.stringify(myReqIds)); } catch (e) {}
+    }
+
+    function dbRowToRequest(row) {
+      return {
+        id: row.id,
+        circle: row.circle || 'mahalle',
+        title: row.title || '',
+        category: row.category || 'Alet',
+        distance: Number(row.distance ?? 150),
+        timeAgo: row.time_ago || 'Az önce',
+        duration: row.duration || '20 dk',
+        urgent: Boolean(row.urgent),
+        highValue: Boolean(row.high_value),
+        owner: row.owner || 'Komşu',
+        ownerScore: Number(row.owner_score ?? 4.9),
+        verified: row.verified !== false,
+        meetingPoint: row.meeting_point || 'Site Güvenlik',
+        isPublicPoint: row.is_public_point !== false,
+        note: row.note || '',
+        status: row.status || 'open',
+        pin: row.pin || null,
+        returnPin: row.return_pin || null,
+        thanksBadge: row.thanks_badge || null,
+        reviewNote: row.review_note || '',
+        messages: Array.isArray(row.messages) ? row.messages : [],
+        reviews: Array.isArray(row.reviews) ? row.reviews : [],
+        checkinEndsAt: row.checkin_ends_at ? Number(row.checkin_ends_at) : null,
+        returnDueAt: row.return_due_at ? Number(row.return_due_at) : null,
+        sharedWithContact: Boolean(row.shared_with_contact),
+        isMine: myReqIds.includes(row.id)
+      };
+    }
+
+    function requestToDbRow(r) {
+      return {
+        id: r.id,
+        circle: r.circle || 'mahalle',
+        title: r.title || '',
+        category: r.category || 'Alet',
+        distance: Number(r.distance ?? 150),
+        time_ago: r.timeAgo || 'Az önce',
+        duration: r.duration || '20 dk',
+        urgent: Boolean(r.urgent),
+        high_value: Boolean(r.highValue),
+        owner: r.owner || 'Komşu',
+        owner_score: Number(r.ownerScore ?? 4.9),
+        verified: r.verified !== false,
+        meeting_point: r.meetingPoint || 'Site Güvenlik',
+        is_public_point: r.isPublicPoint !== false,
+        note: r.note || '',
+        status: r.status || 'open',
+        pin: r.pin || null,
+        return_pin: r.returnPin || null,
+        thanks_badge: r.thanksBadge || null,
+        review_note: r.reviewNote || '',
+        messages: Array.isArray(r.messages) ? r.messages : [],
+        reviews: Array.isArray(r.reviews) ? r.reviews : [],
+        checkin_ends_at: r.checkinEndsAt || null,
+        return_due_at: r.returnDueAt || null,
+        shared_with_contact: Boolean(r.sharedWithContact)
+      };
+    }
+
+    async function upsertRequestDb(item) {
+      if (!sbClient || !item) return;
+      try {
+        await sbClient.from('requests').upsert(requestToDbRow(item));
+      } catch (e) {}
+    }
+
+    async function deleteRequestDb(id) {
+      if (!sbClient || !id) return;
+      try {
+        await sbClient.from('requests').delete().eq('id', id);
+      } catch (e) {}
+    }
+
+    async function initSupabase() {
+      if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+        dbStatus = 'offline';
+        return;
+      }
+      try {
+        sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        const { data, error } = await sbClient
+          .from('requests')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        if (Array.isArray(data) && data.length > 0) {
+          state.requests = data.map(dbRowToRequest);
+          saveState();
+        } else if (Array.isArray(data) && data.length === 0) {
+          const seedRows = DEFAULT_STATE.requests.map(requestToDbRow);
+          await sbClient.from('requests').upsert(seedRows);
+          state.requests = DEFAULT_STATE.requests.map(r => ({ ...structuredClone(r), isMine: false }));
+          saveState();
+        }
+
+        dbStatus = 'live';
+        render();
+
+        sbClient
+          .channel('varmi-requests-live')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, (payload) => {
+            if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+              const incoming = dbRowToRequest(payload.new);
+              const idx = state.requests.findIndex(r => r.id === incoming.id);
+              if (idx >= 0) state.requests[idx] = incoming;
+              else state.requests.unshift(incoming);
+              saveState();
+              render();
+            } else if (payload.eventType === 'DELETE') {
+              const oldId = payload.old && payload.old.id;
+              if (oldId) {
+                state.requests = state.requests.filter(r => r.id !== oldId);
+                saveState();
+                render();
+              }
+            }
+          })
+          .subscribe();
+      } catch (e) {
+        dbStatus = 'offline';
+        render();
+      }
+    }
 
     const CATEGORIES = ['Tümü', 'Alet', 'Mutfak', 'Kamp', 'Teknoloji'];
     const PROFILE_TAGS = ['Alet Çantası', 'Mutfak', 'Kamp', 'Teknoloji', 'Bisiklet', 'Ofis'];
@@ -970,7 +1112,7 @@
         </div>
 
         <p class="text-center text-[11px] text-[#7c8580] mt-5">
-          ${escapeHtml(circleObj.desc)} · Sadece kamusal buluşma noktaları
+          ${escapeHtml(circleObj.desc)} · ${dbStatus === 'live' ? '<span style="color:#2f6f4e;font-weight:600;">● Canlı veritabanı</span>' : dbStatus === 'connecting' ? 'Bağlanıyor...' : 'Yerel mod'}
         </p>
       `;
     }
@@ -1887,9 +2029,11 @@
         return;
       }
       item.messages.push({ sender: 'me', text: text.trim() });
+      upsertRequestDb(item);
       saveState();
       render();
 
+      if (dbStatus === 'live') return;
       const replyText = AUTO_REPLIES[Math.floor(Math.random() * AUTO_REPLIES.length)];
       const tid = setTimeout(() => {
         const target = state.requests.find(r => r.id === id);
@@ -1913,6 +2057,7 @@
       item.reviewNote = reviewNote;
       if (!Array.isArray(item.reviews)) item.reviews = [];
       item.reviews.unshift({ stars, tag: badgeLabel, note: reviewNote, by: state.profile.name });
+      upsertRequestDb(item);
       state.profile.completedCount += 1;
       const delta = stars >= 4 ? 0.05 : stars === 3 ? 0 : -0.1;
       state.profile.trustScore = Math.max(1.0, Math.min(5.0, Math.round((state.profile.trustScore + delta) * 10) / 10));
@@ -1995,6 +2140,7 @@
           item.sharedWithContact = false;
           item.messages = normalizeMessages(item.messages);
           item.messages.push({ sender: 'them', text: 'Harika! ' + item.meetingPoint + ' (aydınlık alan) noktasında bekliyorum.' });
+          upsertRequestDb(item);
           saveState();
           activeModal = null;
           state.activeTab = 'loans';
@@ -2095,6 +2241,7 @@
           item.checkinEndsAt = null;
           item.messages = normalizeMessages(item.messages);
           item.messages.push({ sender: 'system', text: 'Eşya teslim edildi. Geri alınırken İade Kodu kullanılacak.' });
+          upsertRequestDb(item);
           saveState();
           activeModal = null;
           render();
@@ -2150,6 +2297,7 @@
       root.querySelectorAll('[data-delete-req]').forEach(btn => {
         btn.addEventListener('click', () => {
           state.requests = state.requests.filter(r => r.id !== btn.dataset.deleteReq);
+          deleteRequestDb(btn.dataset.deleteReq);
           saveState();
           activeModal = null;
           render();
@@ -2169,7 +2317,7 @@
           const note = document.getElementById('new-note').value.trim() || 'İşimi halledip sorunsuz geri bırakırım.';
           const urgent = document.getElementById('new-urgent').checked;
 
-          state.requests.unshift({
+          const newReq = {
             id: 'req-' + Date.now(),
             circle: state.activeCircle,
             title,
@@ -2189,7 +2337,11 @@
             messages: [],
             checkinEndsAt: null,
             sharedWithContact: false
-          });
+          };
+          myReqIds.push(newReq.id);
+          saveMyReqIds();
+          state.requests.unshift(newReq);
+          upsertRequestDb(newReq);
           state.selectedCategory = 'Tümü';
           state.activeTab = 'home';
           saveState();
@@ -2378,6 +2530,7 @@
           const item = state.requests.find(r => r.id === btn.dataset.safeCheckin);
           if (!item) return;
           item.checkinEndsAt = Date.now() + 10 * 60 * 1000;
+          upsertRequestDb(item);
           saveState();
           render();
           showToast('Check-in yenilendi · 10 dk daha aktif');
@@ -2389,6 +2542,7 @@
           const item = state.requests.find(r => r.id === btn.dataset.shareSafety);
           if (!item) return;
           item.sharedWithContact = true;
+          upsertRequestDb(item);
           const msg = `Var mı? güvenlik paylaşımı: ${item.owner} ile ${item.meetingPoint} noktasında buluşuyorum (${item.title}). 10 dk içinde dönerim.`;
           copyText(msg);
           saveState();
@@ -2471,6 +2625,7 @@
           item.status = 'open';
           item.checkinEndsAt = null;
           item.messages = [];
+          upsertRequestDb(item);
           saveState();
           render();
           showToast('Güvenli çıkış yapıldı · Puan kaybı yok');
@@ -2546,6 +2701,7 @@
           item.returnDueAt = (item.returnDueAt || Date.now()) + 60 * 60 * 1000;
           item.messages = normalizeMessages(item.messages);
           item.messages.push({ sender: 'me', text: 'Müsaitsen iade süresini +1 saat uzatabilir miyiz?' });
+          upsertRequestDb(item);
           saveState();
           render();
           showToast('İade süresi +1 saat uzatıldı');
@@ -2678,6 +2834,7 @@
 
     startCountdownLoop();
     render();
+    initSupabase();
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
