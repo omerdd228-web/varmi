@@ -408,13 +408,19 @@
     function getAppliedRatings() {
       try { return JSON.parse(localStorage.getItem(APPLIED_RATINGS_KEY) || '[]'); } catch (e) { return []; }
     }
-    function applyIncomingRatings() {
+    function applyIncomingRatings(showLiveToast = false) {
       if (!currentUser || !Array.isArray(state.requests)) return;
       const applied = getAppliedRatings();
+      const historyIds = new Set((state.history || []).map(h => h && h.id).filter(Boolean));
       let changed = false;
       state.requests.forEach(item => {
         if (!item || !item.isMine || item.status !== 'done') return;
-        if (applied.includes(item.id)) return;
+        const histId = 'h-' + item.id;
+        // Also check Supabase-synced state.history so cleared cache / new device never double-counts or spams toast!
+        if (applied.includes(item.id) || historyIds.has(histId)) {
+          if (!applied.includes(item.id)) applied.push(item.id);
+          return;
+        }
         const latestReview = Array.isArray(item.reviews) && item.reviews.length > 0 ? item.reviews[0] : null;
         if (!latestReview || latestReview.stars == null) return;
         const stars = Number(latestReview.stars);
@@ -438,13 +444,16 @@
         const shortNote = reviewNote ? ` · "${reviewNote}"` : '';
         if (!Array.isArray(state.history)) state.history = [];
         state.history.unshift({
-          id: 'h-' + item.id,
+          id: histId,
           title: item.title,
           meta: `${stars}★ · ${badgeLabel}${shortNote}`
         });
+        historyIds.add(histId);
         applied.push(item.id);
         changed = true;
-        showToast('Yeni değerlendirme aldın: ' + stars + '★ · ' + badgeLabel);
+        if (showLiveToast) {
+          showToast('Yeni değerlendirme aldın: ' + stars + '★ · ' + badgeLabel);
+        }
       });
       if (changed) {
         try { localStorage.setItem(APPLIED_RATINGS_KEY, JSON.stringify(applied)); } catch (e) {}
@@ -1083,7 +1092,7 @@
         }
 
         await loadShelfItemsDb();
-        applyIncomingRatings();
+        applyIncomingRatings(false);
 
         dbStatus = 'live';
         render();
@@ -1108,7 +1117,7 @@
                 } else if (incoming.isMine && prevStatus === 'matched' && incoming.status === 'borrowed') {
                   showToast('Alış kodu onaylandı: ' + incoming.title);
                 } else if (incoming.isMine && prevStatus === 'borrowed' && incoming.status === 'done') {
-                  applyIncomingRatings();
+                  applyIncomingRatings(true);
                   showToast('İade tamamlandı: ' + incoming.title);
                 }
               } else if (payload.eventType === 'DELETE') {
