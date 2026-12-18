@@ -786,16 +786,15 @@
       if (!authChecked && !currentUser) {
         root.innerHTML = `
           <div class="fixed inset-0 z-50 bg-[#1d392d] flex flex-col items-center justify-center p-6 text-center">
-            <div class="w-16 h-16 rounded-2xl bg-white/10 text-[#7fd1a4] flex items-center justify-center mb-3">
-              <i data-lucide="shield-check" class="w-8 h-8"></i>
+            <div class="relative mb-4">
+              <div class="absolute inset-0 rounded-[28px] bg-[#7fd1a4]/20 blur-xl animate-pulse"></div>
+              <img src="./icon-192.png" alt="Var mı?" class="relative w-20 h-20 rounded-[24px] shadow-2xl border border-white/15 object-cover" />
             </div>
-            <div class="text-[26px] font-extrabold tracking-tight text-white">Var mı?</div>
-            <div class="text-[12.5px] text-white/70 mt-1">Oturum kontrol ediliyor...</div>
+            <div class="text-[28px] font-extrabold tracking-tight text-white">Var mı?</div>
+            <div class="text-[12.5px] text-[#7fd1a4]/90 font-medium mt-1">Güvenli mahalle mikro-ödünç ağı</div>
+            <div class="text-[11px] text-white/55 mt-4">Oturum kontrol ediliyor...</div>
           </div>
         `;
-        if (window.lucide && typeof lucide.createIcons === 'function') {
-          lucide.createIcons({ nodes: [root] });
-        }
         return;
       }
       const isSignup = authMode === 'signup';
@@ -805,9 +804,7 @@
       root.innerHTML = `
         <div class="fixed sm:absolute inset-0 z-50 bg-[#f7f5f0] flex flex-col justify-between p-6 overflow-y-auto">
           <div class="pt-6 text-center">
-            <div class="w-14 h-14 rounded-2xl bg-[#1d392d] text-[#7fd1a4] flex items-center justify-center mx-auto mb-3 shadow">
-              <i data-lucide="shield-check" class="w-7 h-7"></i>
-            </div>
+            <img src="./icon-192.png" alt="Var mı?" class="w-16 h-16 rounded-[20px] mx-auto mb-3 shadow-md object-cover border border-black/5" />
             <h1 class="text-[28px] font-extrabold tracking-tight text-[#1c2520]">Var mı?</h1>
             <p class="text-[13px] text-[#66706a] mt-1">
               ${isForgot ? 'Şifre sıfırlama bağlantısı gönderelim' : isReset ? 'Yeni şifreni belirle' : 'Güvenli mahalle mikro-ödünç ağı'}
@@ -1201,12 +1198,50 @@
       'otopark', 'bodrum', 'tenha'
     ];
 
+    const USER_LOC_KEY = 'varmi_user_loc_v1';
+    let userLocation = (() => {
+      try {
+        const raw = localStorage.getItem(USER_LOC_KEY);
+        if (!raw) return null;
+        const p = JSON.parse(raw);
+        return (p && typeof p.lat === 'number' && typeof p.lng === 'number') ? p : null;
+      } catch (e) { return null; }
+    })();
+
+    function saveUserLocation(lat, lng) {
+      if (typeof lat !== 'number' || typeof lng !== 'number') return;
+      userLocation = { lat, lng };
+      try { localStorage.setItem(USER_LOC_KEY, JSON.stringify(userLocation)); } catch (e) {}
+    }
+
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = (deg) => deg * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function getRequestDistanceMeters(item) {
+      if (userLocation && item && item.meetingLat != null && item.meetingLng != null) {
+        const la = Number(item.meetingLat);
+        const ln = Number(item.meetingLng);
+        if (!Number.isNaN(la) && !Number.isNaN(ln)) {
+          return haversineMeters(userLocation.lat, userLocation.lng, la, ln);
+        }
+      }
+      return Number((item && item.distance) ?? 150);
+    }
+
     function fuzzyDistance(m) {
       if (m <= 100) return '~100 m bölge';
       if (m <= 200) return '~200 m bölge';
       if (m <= 300) return '~300 m bölge';
       if (m <= 400) return '~400 m bölge';
-      return '~500 m bölge';
+      if (m <= 950) return '~' + (Math.round(m / 50) * 50) + ' m bölge';
+      return '~' + (m / 1000).toFixed(1).replace('.', ',') + ' km bölge';
     }
 
     function getTrustLevel() {
@@ -1677,7 +1712,7 @@
                 ${item.highValue ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Değerli Eşya</span>` : ''}${item.isMine ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Senin</span>` : ''}
               </div>
               <div class="flex items-center gap-1.5 mt-1 text-[12.5px] text-[#66706a] flex-wrap">
-                <span>${fuzzyDistance(item.distance)}</span>
+                <span>${fuzzyDistance(getRequestDistanceMeters(item))}</span>
                 <span>·</span>
                 ${item.urgent
                   ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#c25b3f] text-white">Acil</span>`
@@ -3072,6 +3107,7 @@
                 lat: Number(pos.coords.latitude.toFixed(6)),
                 lng: Number(pos.coords.longitude.toFixed(6))
               };
+              saveUserLocation(pendingCreateCoords.lat, pendingCreateCoords.lng);
               const acc = pos.coords.accuracy ? Math.round(pos.coords.accuracy) : null;
               if (createMap && createMarker) {
                 createMap.setView([pendingCreateCoords.lat, pendingCreateCoords.lng], 17);
@@ -3678,6 +3714,16 @@
     startCountdownLoop();
     render();
     initSupabase();
+    if (navigator.geolocation && navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: 'geolocation' }).then((st) => {
+        if (st.state === 'granted') {
+          navigator.geolocation.getCurrentPosition((pos) => {
+            saveUserLocation(pos.coords.latitude, pos.coords.longitude);
+            render();
+          }, () => {}, { enableHighAccuracy: false, maximumAge: 120000, timeout: 6000 });
+        }
+      }).catch(() => {});
+    }
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
