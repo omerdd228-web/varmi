@@ -397,10 +397,18 @@
     let dbStatus = 'connecting'; // 'live' | 'offline' | 'connecting'
     let currentUser = null;
     let authMode = 'login'; // 'login' | 'signup' | 'forgot' | 'reset'
-    let guestBypass = false;
     let authErrorMsg = '';
     let authSuccessMsg = '';
     let authLoading = false;
+    let authListenerBound = false;
+
+    function withTimeout(promise, ms, msg) {
+      let timer;
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(msg || 'Bağlantı zaman aşımına uğradı. İnternetini kontrol edip tekrar dene.')), ms);
+      });
+      return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+    }
 
     function trAuthError(err) {
       const msg = String((err && err.message) || err || '').toLowerCase();
@@ -518,23 +526,6 @@
     async function loadUserProfile(user) {
       if (!sbClient || !user) return;
       try {
-        try {
-          sbClient.auth.onAuthStateChange((event, session) => {
-            if (event === 'PASSWORD_RECOVERY') {
-              currentUser = session ? session.user : currentUser;
-              authMode = 'reset';
-              authErrorMsg = '';
-              authSuccessMsg = '';
-              renderAuthGate();
-            }
-          });
-          const { data: sessionData } = await sbClient.auth.getSession();
-          if (sessionData && sessionData.session && sessionData.session.user) {
-            currentUser = sessionData.session.user;
-            await loadUserProfile(currentUser);
-          }
-        } catch (e) {}
-
         const { data, error } = await sbClient
           .from('profiles')
           .select('*')
@@ -578,10 +569,49 @@
       } catch (e) {}
     }
 
+    function setAuthMessage(type, msg) {
+      const errBox = document.getElementById('auth-error-box');
+      const okBox = document.getElementById('auth-success-box');
+      if (type === 'error') {
+        authErrorMsg = msg || '';
+        authSuccessMsg = '';
+      } else if (type === 'success') {
+        authSuccessMsg = msg || '';
+        authErrorMsg = '';
+      } else {
+        authErrorMsg = '';
+        authSuccessMsg = '';
+      }
+      if (errBox) {
+        errBox.textContent = authErrorMsg;
+        errBox.classList.toggle('hidden', !authErrorMsg);
+      }
+      if (okBox) {
+        okBox.textContent = authSuccessMsg;
+        okBox.classList.toggle('hidden', !authSuccessMsg);
+      }
+    }
+
+    function getAuthSubmitLabel() {
+      if (authMode === 'forgot') return 'Sıfırlama Bağlantısı Gönder';
+      if (authMode === 'reset') return 'Yeni Şifreyi Kaydet';
+      if (authMode === 'signup') return 'Hesap Oluştur';
+      return 'Giriş Yap';
+    }
+
+    function setAuthSubmitBusy(busy) {
+      authLoading = busy;
+      const btn = document.getElementById('auth-submit-btn');
+      if (btn) {
+        btn.disabled = busy;
+        btn.textContent = busy ? 'İşleniyor...' : getAuthSubmitLabel();
+      }
+    }
+
     function renderAuthGate() {
       const root = document.getElementById('auth-root');
       if (!root) return;
-      if ((currentUser && authMode !== 'reset') || guestBypass) {
+      if (currentUser && authMode !== 'reset') {
         root.innerHTML = '';
         return;
       }
@@ -609,42 +639,33 @@
               </div>
             ` : ''}
 
-            ${authErrorMsg ? `<div class="mb-3 px-3 py-2.5 rounded-xl bg-[#fef3f2] border border-[#b42318]/20 text-[#b42318] text-[12px] font-semibold leading-snug">${escapeHtml(authErrorMsg)}</div>` : ''}
-            ${authSuccessMsg ? `<div class="mb-3 px-3 py-2.5 rounded-xl bg-[#e6f0ea] border border-[#2f6f4e]/25 text-[#2f6f4e] text-[12px] font-semibold leading-snug">${escapeHtml(authSuccessMsg)}</div>` : ''}
+            <div id="auth-error-box" class="mb-3 px-3 py-2.5 rounded-xl bg-[#fef3f2] border border-[#b42318]/20 text-[#b42318] text-[12px] font-semibold leading-snug ${authErrorMsg ? '' : 'hidden'}">${escapeHtml(authErrorMsg)}</div>
+            <div id="auth-success-box" class="mb-3 px-3 py-2.5 rounded-xl bg-[#e6f0ea] border border-[#2f6f4e]/25 text-[#2f6f4e] text-[12px] font-semibold leading-snug ${authSuccessMsg ? '' : 'hidden'}">${escapeHtml(authSuccessMsg)}</div>
 
-            <form id="auth-form" class="space-y-3">
+            <form id="auth-form" class="space-y-3" novalidate>
               ${isSignup ? `
                 <div>
                   <label class="block text-[12px] font-semibold text-[#525b55] mb-1">Adın Soyadın (veya Kısa Ad)</label>
-                  <input id="auth-name" type="text" required maxlength="28" placeholder="Örn: Ömer D." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
+                  <input id="auth-name" type="text" required maxlength="28" autocomplete="name" placeholder="Örn: Ömer D." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
                 </div>
               ` : ''}
 
               ${!isReset ? `
                 <div>
                   <label class="block text-[12px] font-semibold text-[#525b55] mb-1">E-posta</label>
-                  <input id="auth-email" type="email" required placeholder="ornek@mail.com" class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
+                  <input id="auth-email" type="email" required autocomplete="email" inputmode="email" placeholder="ornek@mail.com" class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
                 </div>
               ` : ''}
 
               ${!isForgot ? `
                 <div>
                   <label class="block text-[12px] font-semibold text-[#525b55] mb-1">${isReset ? 'Yeni Şifre' : 'Şifre'}</label>
-                  <input id="auth-password" type="password" required minlength="6" placeholder="En az 6 karakter" class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
+                  <input id="auth-password" type="password" required minlength="6" autocomplete="${isSignup || isReset ? 'new-password' : 'current-password'}" placeholder="En az 6 karakter" class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
                 </div>
               ` : ''}
 
-              <button type="submit" class="btn-primary w-full py-3.5 text-[15px] mt-1" ${authLoading ? 'disabled' : ''}>
-                ${authLoading
-                  ? 'İşleniyor...'
-                  : isForgot
-                    ? 'Sıfırlama Bağlantısı Gönder'
-                    : isReset
-                      ? 'Yeni Şifreyi Kaydet'
-                      : isSignup
-                        ? 'Hesap Oluştur'
-                        : 'Giriş Yap'
-                }
+              <button id="auth-submit-btn" type="submit" class="btn-primary w-full py-3.5 text-[15px] mt-1" ${authLoading ? 'disabled' : ''}>
+                ${authLoading ? 'İşleniyor...' : getAuthSubmitLabel()}
               </button>
             </form>
 
@@ -666,35 +687,34 @@
           </div>
 
           <div class="pb-2 text-center">
-            <button id="auth-guest-btn" type="button" class="text-[12.5px] font-semibold text-[#66706a] hover:text-[#1c2520] py-2">
-              Şimdilik misafir olarak göz at
-            </button>
+            <p class="text-[11px] text-[#7c8580]">Mahalle güvenliği için üyelik zorunludur</p>
           </div>
         </div>
       `;
-      lucide.createIcons({ nodes: [root] });
+      if (window.lucide && typeof lucide.createIcons === 'function') {
+        lucide.createIcons({ nodes: [root] });
+      }
 
       const tabLogin = document.getElementById('auth-tab-login');
       const tabSignup = document.getElementById('auth-tab-signup');
       const forgotBtn = document.getElementById('auth-forgot-btn');
       const backBtn = document.getElementById('auth-back-login-btn');
-      const guestBtn = document.getElementById('auth-guest-btn');
 
-      if (tabLogin) tabLogin.addEventListener('click', () => { authMode = 'login'; authErrorMsg = ''; authSuccessMsg = ''; renderAuthGate(); });
-      if (tabSignup) tabSignup.addEventListener('click', () => { authMode = 'signup'; authErrorMsg = ''; authSuccessMsg = ''; renderAuthGate(); });
-      if (forgotBtn) forgotBtn.addEventListener('click', () => { authMode = 'forgot'; authErrorMsg = ''; authSuccessMsg = ''; renderAuthGate(); });
-      if (backBtn) backBtn.addEventListener('click', () => { authMode = 'login'; authErrorMsg = ''; authSuccessMsg = ''; renderAuthGate(); });
-      if (guestBtn) guestBtn.addEventListener('click', () => { guestBypass = true; authErrorMsg = ''; authSuccessMsg = ''; renderAuthGate(); render(); });
+      if (tabLogin) tabLogin.addEventListener('click', () => { authMode = 'login'; authErrorMsg = ''; authSuccessMsg = ''; authLoading = false; renderAuthGate(); });
+      if (tabSignup) tabSignup.addEventListener('click', () => { authMode = 'signup'; authErrorMsg = ''; authSuccessMsg = ''; authLoading = false; renderAuthGate(); });
+      if (forgotBtn) forgotBtn.addEventListener('click', () => { authMode = 'forgot'; authErrorMsg = ''; authSuccessMsg = ''; authLoading = false; renderAuthGate(); });
+      if (backBtn) backBtn.addEventListener('click', () => { authMode = 'login'; authErrorMsg = ''; authSuccessMsg = ''; authLoading = false; renderAuthGate(); });
 
       const form = document.getElementById('auth-form');
       if (form) {
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
+          if (authLoading) return;
           if (!sbClient) {
-            authErrorMsg = 'Veritabanı bağlantısı henüz hazır değil. Biraz bekleyip tekrar dene veya misafir moduna geç.';
-            renderAuthGate();
+            setAuthMessage('error', 'Sunucu bağlantısı henüz hazır değil. Birkaç saniye bekleyip tekrar dene.');
             return;
           }
+
           const emailEl = document.getElementById('auth-email');
           const passEl = document.getElementById('auth-password');
           const nameEl = document.getElementById('auth-name');
@@ -702,50 +722,85 @@
           const password = passEl ? passEl.value : '';
           const displayName = nameEl ? nameEl.value.trim() : '';
 
-          authLoading = true;
-          authErrorMsg = '';
-          authSuccessMsg = '';
-          renderAuthGate();
+          if (authMode === 'signup' && !displayName) {
+            setAuthMessage('error', 'Lütfen adını veya kısa adını yaz.');
+            return;
+          }
+          if (authMode !== 'reset' && (!email || !email.includes('@'))) {
+            setAuthMessage('error', 'Lütfen geçerli bir e-posta adresi gir.');
+            return;
+          }
+          if (authMode !== 'forgot' && password.length < 6) {
+            setAuthMessage('error', 'Şifre en az 6 karakter olmalı.');
+            return;
+          }
+
+          setAuthMessage('clear', '');
+          setAuthSubmitBusy(true);
 
           try {
             if (authMode === 'forgot') {
               const redirectTo = window.location.origin + window.location.pathname;
-              const { error } = await sbClient.auth.resetPasswordForEmail(email, { redirectTo });
+              const { error } = await withTimeout(
+                sbClient.auth.resetPasswordForEmail(email, { redirectTo }),
+                12000
+              );
               if (error) throw error;
-              authSuccessMsg = 'Şifre sıfırlama bağlantısı e-posta kutuna gönderildi (spam klasörünü de kontrol et).';
+              setAuthMessage('success', 'Şifre sıfırlama bağlantısı e-posta kutuna gönderildi (spam klasörünü de kontrol et).');
             } else if (authMode === 'reset') {
-              const { error } = await sbClient.auth.updateUser({ password });
+              const { error } = await withTimeout(
+                sbClient.auth.updateUser({ password }),
+                12000
+              );
               if (error) throw error;
               authMode = 'login';
               authSuccessMsg = 'Şifren güncellendi!';
+              setAuthSubmitBusy(false);
+              renderAuthGate();
               showToast('Şifren başarıyla güncellendi');
+              return;
             } else if (authMode === 'signup') {
-              const { data, error } = await sbClient.auth.signUp({
-                email,
-                password,
-                options: { data: { display_name: displayName || email.split('@')[0] } }
-              });
+              const finalName = displayName || email.split('@')[0];
+              const { data, error } = await withTimeout(
+                sbClient.auth.signUp({
+                  email,
+                  password,
+                  options: { data: { display_name: finalName } }
+                }),
+                12000
+              );
               if (error) throw error;
-              if (data.session && data.user) {
+              if (data && data.session && data.user) {
                 currentUser = data.user;
+                authLoading = false;
                 loadUserProfile(currentUser).catch(() => {});
-                showToast('Hoş geldin ' + (displayName || email.split('@')[0]) + '!');
+                render();
+                showToast('Hoş geldin ' + finalName + '!');
+                return;
               } else {
-                authSuccessMsg = 'Kayıt alındı! E-posta gelen kutundaki onay bağlantısına tıkla (veya Supabase ayarında Confirm email seçeneğini kapatıp tekrar giriş yap).';
+                setAuthMessage('success', 'Kayıt alındı! E-posta gelen kutundaki onay bağlantısına tıkla (veya Supabase ayarında Confirm email seçeneğini kapatıp tekrar giriş yap).');
               }
             } else {
-              const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+              const { data, error } = await withTimeout(
+                sbClient.auth.signInWithPassword({ email, password }),
+                12000
+              );
               if (error) throw error;
-              currentUser = data.user;
-              loadUserProfile(currentUser).catch(() => {});
-              showToast('Tekrar hoş geldin!');
+              if (data && data.user) {
+                currentUser = data.user;
+                authLoading = false;
+                loadUserProfile(currentUser).catch(() => {});
+                render();
+                showToast('Tekrar hoş geldin!');
+                return;
+              } else {
+                throw new Error('Giriş yanıtı alınamadı, lütfen tekrar dene.');
+              }
             }
           } catch (err) {
-            authErrorMsg = trAuthError(err);
+            setAuthMessage('error', trAuthError(err));
           } finally {
-            authLoading = false;
-            renderAuthGate();
-            render();
+            setAuthSubmitBusy(false);
           }
         });
       }
@@ -758,6 +813,34 @@
       }
       try {
         sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        if (!authListenerBound) {
+          authListenerBound = true;
+          sbClient.auth.onAuthStateChange((event, session) => {
+            if (event === 'PASSWORD_RECOVERY') {
+              currentUser = session ? session.user : currentUser;
+              authMode = 'reset';
+              authErrorMsg = '';
+              authSuccessMsg = '';
+              authLoading = false;
+              renderAuthGate();
+            } else if (event === 'SIGNED_OUT') {
+              currentUser = null;
+              authMode = 'login';
+              authLoading = false;
+              render();
+            }
+          });
+        }
+
+        try {
+          const { data: sessionData } = await withTimeout(sbClient.auth.getSession(), 8000);
+          if (sessionData && sessionData.session && sessionData.session.user) {
+            currentUser = sessionData.session.user;
+            loadUserProfile(currentUser).catch(() => {});
+          }
+        } catch (e) {}
+
         const { data, error } = await sbClient
           .from('requests')
           .select('*')
@@ -1835,13 +1918,10 @@
 
         <div class="card p-3.5 mt-4 flex items-center justify-between gap-2 text-[12.5px]">
           <div class="min-w-0">
-            <div class="font-bold text-[#1c2520] truncate">${currentUser ? escapeHtml(currentUser.email || 'Hesap aktif') : 'Misafir Modu'}</div>
-            <div class="text-[11px] text-[#66706a]">${currentUser ? 'Bulut profilin senkronize' : 'Giriş yaparak profilini kaydet'}</div>
+            <div class="font-bold text-[#1c2520] truncate">${escapeHtml((currentUser && currentUser.email) || 'Hesap aktif')}</div>
+            <div class="text-[11px] text-[#66706a]">Bulut profilin senkronize</div>
           </div>
-          ${currentUser
-            ? `<button id="logout-btn" type="button" class="px-3 py-1.5 rounded-lg bg-[#fef3f2] text-[#b42318] font-semibold text-[12px] flex-shrink-0">Çıkış Yap</button>`
-            : `<button id="open-login-btn" type="button" class="btn-primary px-3 py-1.5 text-[12px] flex-shrink-0">Giriş Yap</button>`
-          }
+          <button id="logout-btn" type="button" class="px-3 py-1.5 rounded-lg bg-[#fef3f2] text-[#b42318] font-semibold text-[12px] flex-shrink-0">Çıkış Yap</button>
         </div>
 
         <button id="reset-demo-btn" type="button" class="w-full mt-6 py-2.5 text-[12px] font-semibold text-[#7c8580] hover:text-[#c25b3f] transition">
@@ -3155,21 +3235,12 @@
         logoutBtn.addEventListener('click', async () => {
           if (sbClient) { try { await sbClient.auth.signOut(); } catch (e) {} }
           currentUser = null;
-          guestBypass = false;
           authMode = 'login';
           authErrorMsg = '';
+          authSuccessMsg = '';
+          authLoading = false;
           render();
           showToast('Çıkış yapıldı');
-        });
-      }
-
-      const openLoginBtn = document.getElementById('open-login-btn');
-      if (openLoginBtn) {
-        openLoginBtn.addEventListener('click', () => {
-          guestBypass = false;
-          authMode = 'login';
-          authErrorMsg = '';
-          renderAuthGate();
         });
       }
 
