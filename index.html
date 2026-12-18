@@ -401,6 +401,9 @@
     let authSuccessMsg = '';
     let authLoading = false;
     let authListenerBound = false;
+    let liveSyncStarted = false;
+    let reqChannel = null;
+    let shelfChannel = null;
 
     function withTimeout(promise, ms, msg) {
       let timer;
@@ -833,7 +836,7 @@
                 currentUser = data.user;
                 authLoading = false;
                 loadUserProfile(currentUser).catch(() => {});
-                loadShelfItemsDb().then(() => render()).catch(() => {});
+                startLiveSync(true).catch(() => {});
                 render();
                 showToast('Hoş geldin ' + finalName + '!');
                 return;
@@ -850,7 +853,7 @@
                 currentUser = data.user;
                 authLoading = false;
                 loadUserProfile(currentUser).catch(() => {});
-                loadShelfItemsDb().then(() => render()).catch(() => {});
+                startLiveSync(true).catch(() => {});
                 render();
                 showToast('Tekrar hoş geldin!');
                 return;
@@ -886,6 +889,7 @@
               authLoading = false;
               renderAuthGate();
             } else if (event === 'SIGNED_OUT') {
+              stopLiveSync();
               currentUser = null;
               state.profile = structuredClone(DEFAULT_STATE.profile);
               state.history = [];
@@ -916,6 +920,32 @@
           }
         } catch (e) {}
 
+        if (currentUser) {
+          await startLiveSync();
+        }
+      } catch (e) {
+        dbStatus = 'offline';
+        render();
+      }
+    }
+
+    function stopLiveSync() {
+      liveSyncStarted = false;
+      if (sbClient && reqChannel) {
+        try { sbClient.removeChannel(reqChannel); } catch (e) {}
+        reqChannel = null;
+      }
+      if (sbClient && shelfChannel) {
+        try { sbClient.removeChannel(shelfChannel); } catch (e) {}
+        shelfChannel = null;
+      }
+    }
+
+    async function startLiveSync(forceReload = false) {
+      if (!sbClient || !currentUser) return;
+      if (liveSyncStarted && !forceReload) return;
+      liveSyncStarted = true;
+      try {
         const { data, error } = await sbClient
           .from('requests')
           .select('*')
@@ -923,13 +953,8 @@
 
         if (error) throw error;
 
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           state.requests = data.map(dbRowToRequest);
-          saveState();
-        } else if (Array.isArray(data) && data.length === 0) {
-          const seedRows = DEFAULT_STATE.requests.map(requestToDbRow);
-          await sbClient.from('requests').upsert(seedRows);
-          state.requests = DEFAULT_STATE.requests.map(r => ({ ...structuredClone(r), isMine: false }));
           saveState();
         }
 
@@ -938,53 +963,58 @@
         dbStatus = 'live';
         render();
 
-        sbClient
-          .channel('varmi-requests-live')
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, (payload) => {
-            if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
-              const incoming = dbRowToRequest(payload.new);
-              const idx = state.requests.findIndex(r => r.id === incoming.id);
-              const isBrandNew = idx < 0;
-              if (idx >= 0) state.requests[idx] = incoming;
-              else state.requests.unshift(incoming);
-              saveState();
-              render();
-              if (isBrandNew && !incoming.isMine) {
-                showToast('Yeni talep: ' + incoming.title);
-              }
-            } else if (payload.eventType === 'DELETE') {
-              const oldId = payload.old && payload.old.id;
-              if (oldId) {
-                state.requests = state.requests.filter(r => r.id !== oldId);
+        if (!reqChannel) {
+          reqChannel = sbClient
+            .channel('varmi-requests-live')
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, (payload) => {
+              if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+                const incoming = dbRowToRequest(payload.new);
+                const idx = state.requests.findIndex(r => r.id === incoming.id);
+                const isBrandNew = idx < 0;
+                if (idx >= 0) state.requests[idx] = incoming;
+                else state.requests.unshift(incoming);
                 saveState();
                 render();
+                if (isBrandNew && !incoming.isMine) {
+                  showToast('Yeni talep: ' + incoming.title);
+                }
+              } else if (payload.eventType === 'DELETE') {
+                const oldId = payload.old && payload.old.id;
+                if (oldId) {
+                  state.requests = state.requests.filter(r => r.id !== oldId);
+                  saveState();
+                  render();
+                }
               }
-            }
-          })
-          .subscribe();
+            })
+            .subscribe();
+        }
 
-        sbClient
-          .channel('varmi-shelf-live')
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'shelf_items' }, (payload) => {
-            if (!Array.isArray(state.shelfItems)) state.shelfItems = [];
-            if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
-              const incoming = dbRowToShelfItem(payload.new);
-              const idx = state.shelfItems.findIndex(i => i.id === incoming.id);
-              if (idx >= 0) state.shelfItems[idx] = incoming;
-              else state.shelfItems.unshift(incoming);
-              saveState();
-              render();
-            } else if (payload.eventType === 'DELETE') {
-              const oldId = payload.old && payload.old.id;
-              if (oldId) {
-                state.shelfItems = state.shelfItems.filter(i => i.id !== oldId);
+        if (!shelfChannel) {
+          shelfChannel = sbClient
+            .channel('varmi-shelf-live')
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'shelf_items' }, (payload) => {
+              if (!Array.isArray(state.shelfItems)) state.shelfItems = [];
+              if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+                const incoming = dbRowToShelfItem(payload.new);
+                const idx = state.shelfItems.findIndex(i => i.id === incoming.id);
+                if (idx >= 0) state.shelfItems[idx] = incoming;
+                else state.shelfItems.unshift(incoming);
                 saveState();
                 render();
+              } else if (payload.eventType === 'DELETE') {
+                const oldId = payload.old && payload.old.id;
+                if (oldId) {
+                  state.shelfItems = state.shelfItems.filter(i => i.id !== oldId);
+                  saveState();
+                  render();
+                }
               }
-            }
-          })
-          .subscribe();
+            })
+            .subscribe();
+        }
       } catch (e) {
+        liveSyncStarted = false;
         dbStatus = 'offline';
         render();
       }
@@ -3369,6 +3399,7 @@
       const logoutBtn = document.getElementById('logout-btn');
       if (logoutBtn) {
         logoutBtn.addEventListener('click', async () => {
+          stopLiveSync();
           if (sbClient) { try { await sbClient.auth.signOut(); } catch (e) {} }
           currentUser = null;
           state.profile = structuredClone(DEFAULT_STATE.profile);
