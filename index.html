@@ -1,0 +1,2688 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1d392d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Var mı?" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>Var mı? — Güvenli Mahalle Mikro-Ödünç</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --bg-studio: #1d392d;
+      --bg-app: #f7f5f0;
+      --surface: #ffffff;
+      --green: #2f6f4e;
+      --green-dark: #24573d;
+      --green-soft: #e6f0ea;
+      --terracotta: #c25b3f;
+      --terracotta-soft: #f9ebe6;
+      --danger: #b42318;
+      --danger-soft: #fef3f2;
+      --sand: #ece8df;
+      --text-main: #1c2520;
+      --text-muted: #66706a;
+      --border: rgba(28, 37, 32, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text-main);
+      background:
+        radial-gradient(circle at 20% 15%, rgba(62, 114, 88, 0.35), transparent 50%),
+        radial-gradient(circle at 80% 85%, rgba(16, 36, 27, 0.65), transparent 55%),
+        var(--bg-studio);
+    }
+
+    .studio-shell {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 14px;
+    }
+
+    .phone-frame {
+      width: 100%;
+      max-width: 400px;
+      height: 820px;
+      max-height: calc(100vh - 40px);
+      background: var(--bg-app);
+      border-radius: 38px;
+      border: 9px solid #151917;
+      box-shadow:
+        0 30px 70px rgba(0, 0, 0, 0.45),
+        0 0 0 1px rgba(255, 255, 255, 0.12) inset;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-notch {
+      width: 108px;
+      height: 26px;
+      background: #151917;
+      border-radius: 999px;
+      margin: 8px auto 2px;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    @media (max-width: 460px) {
+      .studio-shell {
+        padding: 0;
+        background: var(--bg-app);
+      }
+      .phone-frame {
+        max-width: 100%;
+        height: 100dvh;
+        max-height: none;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+      }
+      .phone-notch {
+        display: none;
+      }
+      .status-bar {
+        display: none !important;
+      }
+    }
+
+    .app-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 0 18px 92px;
+      scrollbar-width: none;
+    }
+    .app-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 4px 14px rgba(28, 37, 32, 0.04);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .card:active {
+      transform: scale(0.985);
+    }
+
+    .btn-primary {
+      background: var(--green);
+      color: #ffffff;
+      border-radius: 14px;
+      font-weight: 600;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+    .btn-primary:hover {
+      background: var(--green-dark);
+    }
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-soft {
+      background: var(--bg-app);
+      color: var(--text-main);
+      border: 1px solid rgba(28, 37, 32, 0.1);
+      border-radius: 12px;
+      font-weight: 600;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-soft:hover {
+      background: var(--sand);
+    }
+    .btn-soft:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #ffffff;
+      border-radius: 12px;
+      font-weight: 600;
+      transition: opacity 0.15s ease, transform 0.12s ease;
+    }
+    .btn-danger:active {
+      transform: scale(0.98);
+    }
+
+    .pill-muted {
+      background: var(--sand);
+      color: var(--text-main);
+    }
+
+    .chip-scroll {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .chip-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .radar-zone {
+      position: relative;
+      height: 176px;
+      border-radius: 20px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(47, 111, 78, 0.16) 0%, rgba(47, 111, 78, 0.07) 42%, rgba(236, 232, 223, 0.7) 75%),
+        linear-gradient(135deg, #efeae0 0%, #e7e2d7 100%);
+      border: 1px solid rgba(28, 37, 32, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .radar-ring {
+      position: absolute;
+      border-radius: 999px;
+      border: 1.5px solid rgba(47, 111, 78, 0.35);
+      pointer-events: none;
+    }
+    .radar-ring.pulse {
+      animation: radarPulse 2.6s ease-out infinite;
+    }
+    @keyframes radarPulse {
+      0% { transform: scale(0.7); opacity: 0.75; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(18, 25, 21, 0.45);
+      backdrop-filter: blur(2px);
+      z-index: 40;
+      display: flex;
+      align-items: flex-end;
+      animation: fadeIn 0.16s ease-out;
+    }
+    .sheet-panel {
+      width: 100%;
+      max-height: 92%;
+      overflow-y: auto;
+      background: var(--bg-app);
+      border-radius: 26px 26px 0 0;
+      padding: 12px 18px 26px;
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.18);
+      animation: slideUp 0.2s cubic-bezier(0.2, 0.85, 0.3, 1);
+      scrollbar-width: none;
+    }
+    .sheet-panel::-webkit-scrollbar { display: none; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes slideUp {
+      from { transform: translateY(36px); opacity: 0.6; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .toast-bar {
+      position: absolute;
+      top: 52px;
+      left: 16px;
+      right: 16px;
+      z-index: 60;
+      background: #1c2520;
+      color: #ffffff;
+      padding: 11px 14px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      animation: slideDown 0.18s ease-out;
+    }
+    @keyframes slideDown {
+      from { transform: translateY(-10px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .nav-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 70px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid rgba(28, 37, 32, 0.08);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px 8px 10px;
+      z-index: 30;
+    }
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #7c8580;
+      background: none;
+      border: none;
+      cursor: pointer;
+      position: relative;
+      transition: color 0.15s ease;
+    }
+    .nav-btn.active {
+      color: var(--green);
+    }
+    .nav-badge {
+      position: absolute;
+      top: 2px;
+      right: 22px;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--terracotta);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .msg-bubble-me {
+      background: #2f6f4e;
+      color: #ffffff;
+      border-radius: 14px 14px 4px 14px;
+      align-self: flex-end;
+    }
+    .msg-bubble-them {
+      background: #ece8df;
+      color: #1c2520;
+      border-radius: 14px 14px 14px 4px;
+      align-self: flex-start;
+    }
+
+    .shield-banner {
+      background: #1c2520;
+      color: #f7f5f0;
+      border-radius: 16px;
+    }
+
+    input[type="range"] {
+      accent-color: var(--green);
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-shell">
+    <main class="phone-frame" aria-label="Var mı? güvenli mobil uygulama prototipi">
+      <div class="phone-notch"></div>
+
+      <div class="status-bar flex items-center justify-between px-6 pt-0.5 pb-1.5 text-[12px] font-semibold text-[#1c2520] flex-shrink-0 select-none">
+        <span>09:41</span>
+        <div class="flex items-center gap-1.5">
+          <i data-lucide="signal" class="w-3.5 h-3.5"></i>
+          <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
+          <i data-lucide="battery-full" class="w-4 h-4"></i>
+        </div>
+      </div>
+
+      <div id="toast-root"></div>
+      <div id="app-content" class="app-scroll"></div>
+
+      <nav class="nav-bar" aria-label="Alt menü">
+        <button class="nav-btn active" data-tab="home" type="button">
+          <i data-lucide="home" class="w-5 h-5"></i>
+          <span>Ana Sayfa</span>
+        </button>
+        <button class="nav-btn" data-tab="search" type="button">
+          <i data-lucide="search" class="w-5 h-5"></i>
+          <span>Ara</span>
+        </button>
+        <button class="nav-btn" data-tab="loans" type="button">
+          <i data-lucide="repeat-2" class="w-5 h-5"></i>
+          <span>Ödünçler</span>
+          <span id="loans-badge" class="nav-badge hidden">0</span>
+        </button>
+        <button class="nav-btn" data-tab="profile" type="button">
+          <i data-lucide="user" class="w-5 h-5"></i>
+          <span>Profil</span>
+        </button>
+      </nav>
+
+      <div id="modal-root"></div>
+      <div id="onboarding-root"></div>
+    </main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'varmi_proto_state_v3';
+
+    const CATEGORIES = ['Tümü', 'Alet', 'Mutfak', 'Kamp', 'Teknoloji'];
+    const PROFILE_TAGS = ['Alet Çantası', 'Mutfak', 'Kamp', 'Teknoloji', 'Bisiklet', 'Ofis'];
+    const TAG_TO_CATEGORY = {
+      'Alet Çantası': 'Alet',
+      'Mutfak': 'Mutfak',
+      'Kamp': 'Kamp',
+      'Teknoloji': 'Teknoloji',
+      'Bisiklet': 'Alet',
+      'Ofis': 'Teknoloji'
+    };
+    const CIRCLES = [
+      { id: 'mahalle', label: 'Mahalle', desc: 'Kimlik doğrulamalı komşular', invite: 'VRM-MHL-42' },
+      { id: 'apartman', label: 'Apartman', desc: 'Sadece bina sakinleri', invite: 'BLOK-B-19' },
+      { id: 'arkadas', label: 'Arkadaşlar', desc: 'Yakın çevre grubu', invite: 'EKIP-07' }
+    ];
+    const DURATIONS = ['20 dk', '2 saat', 'Bu akşam', 'Hafta sonu'];
+    const PUBLIC_MEETING_POINTS = [
+      'Site Güvenlik',
+      'Köşe Market Önü',
+      'Eczane Önü',
+      'Kafe Girişi',
+      'Ana Cadde Emanet Dolabı'
+    ];
+    const PRIVATE_MEETING_POINTS = ['Apartman Kapısı', 'Site Güvenlik', 'Köşe Market Önü'];
+    const QUICK_MESSAGES = ['Aşağı iniyorum', '5 dk içinde oradayım', 'Güvenliğe bırakabilirim', 'Gelince yaz'];
+    const TAGS_BY_STAR = {
+      1: ['Teslim etmedi', 'Hasarlı döndü', 'Ciddi sorun yaşandı', 'İletişim koptu'],
+      2: ['Çok gecikti', 'Eksik/kirli döndü', 'Buluşmaya geç kaldı', 'Zor iletişim'],
+      3: ['İdare eder', 'Biraz gecikti', 'Standart teslim', 'Daha iyi olabilirdi'],
+      4: ['Sorunsuz teslim', 'Zamanında geldi', 'Nazik iletişim', 'Temiz kullanım'],
+      5: ['Çay borcum olsun', 'Dakik ve nazik', 'Tertemiz teslim', 'Hızır gibi yetişti']
+    };
+    const THANKS_BADGES = TAGS_BY_STAR[5];
+    const REPORT_REASONS = [
+      'Konum değiştirme ısrarı',
+      'Şüpheli veya tehditkâr davranış',
+      'Sahte talep / yanıltıcı bilgi',
+      'Rahatsız edici mesaj'
+    ];
+    const RISKY_PATTERNS = [
+      'evime gel', 'eve gel', 'evde ', 'arka sokak', 'tek gel',
+      'whatsapp', 'wp ', 'numara', 'telefon', 'tel ver', 'özelden',
+      'otopark', 'bodrum', 'tenha'
+    ];
+
+    function fuzzyDistance(m) {
+      if (m <= 100) return '~100 m bölge';
+      if (m <= 200) return '~200 m bölge';
+      if (m <= 300) return '~300 m bölge';
+      if (m <= 400) return '~400 m bölge';
+      return '~500 m bölge';
+    }
+
+    function getTrustLevel() {
+      const c = state.newAccountSim ? 0 : (state.profile.completedCount || 0);
+      if (c >= 10) return { level: 3, label: 'Onaylı Komşu', canHighValue: true };
+      if (c >= 3) return { level: 2, label: 'Güvenilir Komşu', canHighValue: true };
+      return { level: 1, label: 'Yeni Hesap', canHighValue: false };
+    }
+
+    function generatePin() {
+      return String(1000 + Math.floor(Math.random() * 9000));
+    }
+
+    function hasRiskyText(text) {
+      const lower = String(text || '').toLowerCase();
+      return RISKY_PATTERNS.some(p => lower.includes(p));
+    }
+
+    const AUTO_REPLIES = [
+      'Süper, güvenlik önünde bekliyorum.',
+      'Tamamdır, 3 dk içinde oradayım.',
+      'Çok teşekkürler, aydınlık noktada buluşalım.'
+    ];
+
+    const DEFAULT_STATE = {
+      activeTab: 'home',
+      activeCircle: 'mahalle',
+      radius: 300,
+      selectedCategory: 'Tümü',
+      searchQuery: '',
+      urgentOnly: false,
+      searchRadius: 500,
+      seenNotifIds: [],
+      nightModeActive: false,
+      newAccountSim: false,
+      searchMode: 'requests',
+      onboardingSeen: false,
+      shelfItems: [
+        { id: 'sh-1', title: 'Şarjlı Matkap', category: 'Alet', owner: 'Mert Y.', distance: 0, isMine: true },
+        { id: 'sh-2', title: 'Termos (1.5 L)', category: 'Kamp', owner: 'Mert Y.', distance: 0, isMine: true },
+        { id: 'sh-3', title: 'Kamp Sandalyesi (2x)', category: 'Kamp', owner: 'Selin A.', distance: 180, isMine: false },
+        { id: 'sh-4', title: 'El Mikseri', category: 'Mutfak', owner: 'Ece M. (D:8)', distance: 40, isMine: false },
+        { id: 'sh-5', title: 'HDMI Kablosu (3 m)', category: 'Teknoloji', owner: 'Burak Ö.', distance: 210, isMine: false }
+      ],
+      blockedOwners: [],
+      profile: {
+        name: 'Mert Y.',
+        verified: true,
+        phoneVerified: true,
+        emergencyContact: 'Zeynep Y. (0532 ••• •• 14)',
+        trustScore: 4.9,
+        completedCount: 12,
+        tags: ['Alet Çantası', 'Mutfak', 'Kamp'],
+        badges: [
+          { label: 'Hızır gibi yetişti', count: 4 },
+          { label: 'Tertemiz teslim', count: 5 },
+          { label: 'Çay borcum olsun', count: 3 }
+        ]
+      },
+      requests: [
+        {
+          id: 'req-1',
+          reviews: [{ stars: 5, tag: 'Tertemiz teslim', note: 'Zamanında ve çok temiz teslim etti.', by: 'Emre K.' }, { stars: 4, tag: 'Nazik iletişim', note: 'Buluşma sorunsuz geçti.', by: 'Ayşe T.' }],
+          circle: 'mahalle',
+          title: 'Matkap',
+          category: 'Alet',
+          distance: 180,
+          timeAgo: '2 dk önce',
+          duration: '20 dk',
+          urgent: false,
+          owner: 'Selin A.',
+          ownerScore: 4.8,
+          verified: true,
+          meetingPoint: 'Köşe Market Önü',
+          isPublicPoint: true,
+          note: 'Rafa iki vida atıp hemen geri bırakacağım.',
+          status: 'open',
+          isMine: false,
+          messages: [],
+          checkinEndsAt: null,
+          sharedWithContact: false
+        },
+        {
+          id: 'req-2',
+          reviews: [{ stars: 5, tag: 'Hızır gibi yetişti', note: 'Güvenilir komşu, hiç sorun olmadı.', by: 'Can D.' }],
+          circle: 'mahalle',
+          title: 'Kamp ocağı',
+          highValue: true,
+          category: 'Kamp',
+          distance: 320,
+          timeAgo: '14 dk önce',
+          duration: 'Hafta sonu',
+          urgent: false,
+          owner: 'Ahmet K.',
+          ownerScore: 4.9,
+          verified: true,
+          meetingPoint: 'Site Güvenlik',
+          isPublicPoint: true,
+          note: 'Kartuşum var, sadece ocak başlığı lazım.',
+          status: 'open',
+          isMine: false,
+          messages: [],
+          checkinEndsAt: null,
+          sharedWithContact: false
+        },
+        {
+          id: 'req-3',
+          reviews: [{ stars: 5, tag: 'Dakik ve nazik', note: 'Söylediği dakikada eczane önündeydi.', by: 'Merve A.' }],
+          circle: 'mahalle',
+          title: 'Type-C şarj aleti',
+          category: 'Teknoloji',
+          distance: 90,
+          timeAgo: 'Az önce',
+          duration: '2 saat',
+          urgent: true,
+          owner: 'Deniz T.',
+          ownerScore: 5.0,
+          verified: true,
+          meetingPoint: 'Eczane Önü',
+          isPublicPoint: true,
+          note: 'Şarjım %4 kaldı, evden çıkmadan hızlıca ödünç.',
+          status: 'open',
+          isMine: false,
+          messages: [],
+          checkinEndsAt: null,
+          sharedWithContact: false
+        },
+        {
+          id: 'req-4',
+          circle: 'apartman',
+          title: 'Kek kalıbı (kelepçeli)',
+          category: 'Mutfak',
+          distance: 40,
+          timeAgo: '18 dk önce',
+          duration: 'Bu akşam',
+          urgent: false,
+          owner: 'Ece M. (D:8)',
+          ownerScore: 4.9,
+          verified: true,
+          meetingPoint: 'Site Güvenlik',
+          isPublicPoint: true,
+          note: 'Yıkayıp tertemiz teslim ederim.',
+          status: 'open',
+          isMine: false,
+          messages: [],
+          checkinEndsAt: null,
+          sharedWithContact: false
+        },
+        {
+          id: 'req-5',
+          reviews: [{ stars: 3, tag: 'Biraz gecikti', note: '15 dk geç kaldı ama önceden haber verdi.', by: 'Ozan Y.' }],
+          circle: 'mahalle',
+          title: 'Alyan takımı',
+          category: 'Alet',
+          distance: 460,
+          timeAgo: '1 sa önce',
+          duration: '20 dk',
+          urgent: false,
+          owner: 'Kerem B.',
+          ownerScore: 4.6,
+          verified: true,
+          meetingPoint: 'Kafe Girişi',
+          isPublicPoint: true,
+          note: 'Bisiklet selesini sıkmam gerekiyor.',
+          status: 'open',
+          isMine: false,
+          messages: [],
+          checkinEndsAt: null,
+          sharedWithContact: false
+        },
+        {
+          id: 'req-6',
+          circle: 'apartman',
+          title: 'İki basamaklı merdiven',
+          category: 'Alet',
+          distance: 25,
+          timeAgo: '35 dk önce',
+          duration: '20 dk',
+          urgent: false,
+          owner: 'Hakan S. (D:3)',
+          ownerScore: 4.8,
+          verified: true,
+          meetingPoint: 'Apartman Kapısı',
+          isPublicPoint: false,
+          note: 'Mutfak lambasını değiştireceğim, 10 dk sürer.',
+          status: 'open',
+          isMine: false,
+          messages: [],
+          checkinEndsAt: null,
+          sharedWithContact: false
+        },
+        {
+          id: 'req-7',
+          circle: 'arkadas',
+          title: 'Taşınabilir projeksiyon',
+          highValue: true,
+          category: 'Teknoloji',
+          distance: 210,
+          timeAgo: '2 sa önce',
+          duration: 'Hafta sonu',
+          urgent: false,
+          owner: 'Burak Ö.',
+          ownerScore: 5.0,
+          verified: true,
+          meetingPoint: 'Kafe Girişi',
+          isPublicPoint: true,
+          note: 'Cumartesi akşamı film gecesi için lazım.',
+          status: 'open',
+          isMine: false,
+          messages: [],
+          checkinEndsAt: null,
+          sharedWithContact: false
+        },
+        {
+          id: 'req-8',
+          circle: 'arkadas',
+          title: '2 kişilik çadır',
+          highValue: true,
+          category: 'Kamp',
+          distance: 290,
+          timeAgo: '3 sa önce',
+          duration: 'Hafta sonu',
+          urgent: false,
+          owner: 'Zeynep D.',
+          ownerScore: 4.9,
+          verified: true,
+          meetingPoint: 'Köşe Market Önü',
+          isPublicPoint: true,
+          note: 'Pazar akşamı tertemiz bırakırım.',
+          status: 'open',
+          isMine: false,
+          messages: [],
+          checkinEndsAt: null,
+          sharedWithContact: false
+        }
+      ],
+      history: [
+        { id: 'h-1', title: 'Matkap', meta: '2 gün önce · Tertemiz teslim' },
+        { id: 'h-2', title: 'Mutfak tartısı', meta: '1 hafta önce · Hızır gibi yetişti' }
+      ]
+    };
+
+    let state = loadState();
+    let toastTimer = null;
+    let activeModal = null;
+    let pendingReplyTimers = [];
+    let countdownInterval = null;
+    const handoffPhotos = {};
+    const expandedSafety = {};
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return { ...structuredClone(DEFAULT_STATE), ...parsed };
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function categoryIcon(category) {
+      switch (category) {
+        case 'Alet': return 'wrench';
+        case 'Mutfak': return 'utensils';
+        case 'Kamp': return 'flame';
+        case 'Teknoloji': return 'cable';
+        default: return 'package';
+      }
+    }
+
+    function categoryColors(category) {
+      switch (category) {
+        case 'Alet': return { bg: '#e6f0ea', fg: '#2f6f4e' };
+        case 'Mutfak': return { bg: '#f6ede4', fg: '#a8652e' };
+        case 'Kamp': return { bg: '#e9efe7', fg: '#3b6844' };
+        case 'Teknoloji': return { bg: '#e7edf2', fg: '#3c5d78' };
+        default: return { bg: '#ece8df', fg: '#4c544f' };
+      }
+    }
+
+    function getMatchedCategories() {
+      const set = new Set();
+      state.profile.tags.forEach(t => {
+        if (TAG_TO_CATEGORY[t]) set.add(TAG_TO_CATEGORY[t]);
+      });
+      return set;
+    }
+
+    function isBlocked(owner) {
+      return (state.blockedOwners || []).includes(owner);
+    }
+
+    function getRelevantNotifications() {
+      const matched = getMatchedCategories();
+      return state.requests.filter(r => r.status === 'open' && !r.isMine && !isBlocked(r.owner) && matched.has(r.category));
+    }
+
+    function formatReturnLeft(endsAt) {
+      if (!endsAt) return '2 sa 00 dk';
+      const min = Math.max(0, Math.floor((endsAt - Date.now()) / 60000));
+      const h = Math.floor(min / 60);
+      const m = min % 60;
+      return h > 0 ? `${h} sa ${String(m).padStart(2, '0')} dk` : `${m} dk`;
+    }
+
+    function formatCountdown(endsAt) {
+      if (!endsAt) return '10:00';
+      const sec = Math.max(0, Math.floor((endsAt - Date.now()) / 1000));
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function showToast(message) {
+      const root = document.getElementById('toast-root');
+      root.innerHTML = `
+        <div class="toast-bar" role="status">
+          <i data-lucide="shield-check" class="w-4 h-4 text-[#7fd1a4] flex-shrink-0"></i>
+          <span>${escapeHtml(message)}</span>
+        </div>
+      `;
+      lucide.createIcons({ nodes: [root] });
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        root.innerHTML = '';
+      }, 2600);
+    }
+
+    function getActiveLoans() {
+      return state.requests.filter(r => (r.status === 'matched' || r.status === 'borrowed') && !isBlocked(r.owner));
+    }
+
+    function updateNav() {
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === state.activeTab);
+      });
+      const count = getActiveLoans().length;
+      const badge = document.getElementById('loans-badge');
+      if (count > 0) {
+        badge.textContent = String(count);
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function normalizeMessages(msgs) {
+      return (msgs || []).map(m => typeof m === 'string' ? { sender: 'me', text: m } : m);
+    }
+
+    function renderRequestCard(item) {
+      const col = categoryColors(item.category);
+      const isMatched = item.status === 'matched' || item.status === 'borrowed';
+      const isDone = item.status === 'done';
+      const nightLocked = state.nightModeActive && item.circle === 'mahalle' && item.status === 'open' && !item.isMine;
+      const tier = getTrustLevel();
+      const tierLocked = Boolean(item.highValue && !tier.canHighValue && item.status === 'open' && !item.isMine);
+
+      let actionLabel = nightLocked ? 'Gece Kısıtlı (22:00–08:00)' : tierLocked ? 'Seviye 2+ Gerekli (3 teslim)' : 'Bende var';
+      let actionClass = 'btn-soft w-full py-2 text-[13px]';
+      if (item.isMine && item.status === 'open') {
+        actionLabel = 'Talebi Yönet';
+      } else if (isMatched) {
+        actionLabel = 'Teslim & Güvenlik Aktif';
+        actionClass = 'w-full py-2 text-[13px] rounded-xl font-semibold bg-[#e6f0ea] text-[#2f6f4e]';
+      } else if (isDone) {
+        actionLabel = 'Teslim Edildi';
+        actionClass = 'w-full py-2 text-[13px] rounded-xl font-semibold bg-[#ece8df] text-[#66706a]';
+      }
+
+      return `
+        <div class="card p-4 cursor-pointer" data-open-detail="${escapeHtml(item.id)}">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <h3 class="text-[16px] font-bold tracking-tight text-[#1c2520] leading-snug">${escapeHtml(item.title)}</h3>
+                ${item.verified ? `<span title="Kimlik doğrulanmış" class="inline-flex items-center text-[#2f6f4e]"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i></span>` : ''}
+                ${item.highValue ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Değerli Eşya</span>` : ''}${item.isMine ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Senin</span>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5 mt-1 text-[12.5px] text-[#66706a] flex-wrap">
+                <span>${fuzzyDistance(item.distance)}</span>
+                <span>·</span>
+                ${item.urgent
+                  ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#c25b3f] text-white">Acil</span>`
+                  : `<span>${escapeHtml(item.duration)}</span><span>·</span><span>${escapeHtml(item.timeAgo)}</span>`
+                }
+              </div>
+              <div class="inline-flex items-center gap-1 mt-1.5 text-[11px] font-medium text-[#2f6f4e]">
+                <i data-lucide="${item.isPublicPoint ? 'camera' : 'building-2'}" class="w-3 h-3"></i>
+                <span>${escapeHtml(item.meetingPoint)}</span>
+              </div>
+            </div>
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="background:${col.bg}; color:${col.fg};">
+              <i data-lucide="${categoryIcon(item.category)}" class="w-5 h-5"></i>
+            </div>
+          </div>
+          <button type="button" class="mt-3 ${actionClass}" data-card-action="${escapeHtml(item.id)}" ${nightLocked || tierLocked ? 'disabled' : ''}>
+            ${escapeHtml(actionLabel)}
+          </button>
+        </div>
+      `;
+    }
+
+    function renderHome() {
+      const notifs = getRelevantNotifications();
+      const unreadCount = notifs.filter(n => !state.seenNotifIds.includes(n.id)).length;
+      const circleObj = CIRCLES.find(c => c.id === state.activeCircle) || CIRCLES[0];
+
+      const filtered = state.requests.filter(r => {
+        if (r.status === 'done' || isBlocked(r.owner)) return false;
+        if (r.circle !== state.activeCircle) return false;
+        if (state.activeCircle === 'mahalle' && r.distance > state.radius) return false;
+        if (state.selectedCategory !== 'Tümü' && r.category !== state.selectedCategory) return false;
+        return true;
+      });
+
+      return `
+        <header class="pt-2 pb-2.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h1 class="text-[28px] font-extrabold tracking-tight text-[#1c2520]">Var mı?</h1>
+          </div>
+          <div class="flex items-center gap-1.5">
+            ${state.activeCircle === 'mahalle' ? `
+              <button id="radius-cycle-btn" type="button" class="pill-muted inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[12px] font-semibold active:scale-95 transition">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#2f6f4e]"></i>
+                <span>${state.radius} m</span>
+              </button>
+            ` : `
+              <button id="copy-invite-btn" type="button" class="pill-muted inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold active:scale-95 transition" title="Davet kodunu kopyala">
+                <i data-lucide="copy" class="w-3 h-3 text-[#2f6f4e]"></i>
+                <span>${escapeHtml(circleObj.invite)}</span>
+              </button>
+            `}
+            <button id="open-safety-center-btn" type="button" class="w-9 h-9 rounded-full bg-[#e6f0ea] border border-[#2f6f4e]/20 flex items-center justify-center text-[#2f6f4e]" aria-label="Güvenlik merkezi" title="Güvenlik Kalkanı">
+              <i data-lucide="shield-check" class="w-4 h-4"></i>
+            </button>
+            <button id="open-notif-btn" type="button" class="relative w-9 h-9 rounded-full bg-white border border-black/10 flex items-center justify-center text-[#1c2520]" aria-label="Bildirimler">
+              <i data-lucide="bell" class="w-4 h-4"></i>
+              ${unreadCount > 0 ? `<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#c25b3f]"></span>` : ''}
+            </button>
+          </div>
+        </header>
+
+        <!-- Circle Segmented Switcher -->
+        <div class="grid grid-cols-3 gap-1 p-1 bg-[#ece8df] rounded-2xl mb-3">
+          ${CIRCLES.map(c => {
+            const active = state.activeCircle === c.id;
+            return `
+              <button type="button" data-circle="${escapeHtml(c.id)}" class="py-1.5 rounded-xl text-[12.5px] font-semibold transition ${active ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">
+                ${escapeHtml(c.label)}
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        ${state.nightModeActive && state.activeCircle === 'mahalle' ? `
+          <div class="shield-banner p-3.5 mb-3 flex items-start gap-2.5">
+            <i data-lucide="moon" class="w-4 h-4 text-[#7fd1a4] flex-shrink-0 mt-0.5"></i>
+            <div class="text-[12px] leading-snug">
+              <div class="font-bold">Gece Güvenlik Kısıtlaması Aktif</div>
+              <div class="text-white/75 mt-0.5">22:00–08:00 arası açık mahalle eşleşmesi kapalıdır. Sadece Apartman ve Arkadaşlar sekmesi açıktır.</div>
+            </div>
+          </div>
+        ` : ''}
+
+        <button id="open-create-btn" type="button" class="btn-primary w-full py-3.5 text-[15px] flex items-center justify-center gap-2 shadow-sm" ${state.nightModeActive && state.activeCircle === 'mahalle' ? 'disabled' : ''}>
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Eşya Sor</span>
+        </button>
+
+        <div class="chip-scroll mt-3.5 mb-3">
+          ${CATEGORIES.map(cat => {
+            const active = state.selectedCategory === cat;
+            return `
+              <button type="button" data-category="${escapeHtml(cat)}" class="px-3 py-1.5 rounded-full text-[12px] font-semibold flex-shrink-0 transition ${active ? 'bg-[#1c2520] text-white' : 'bg-white text-[#525b55] border border-black/5'}">
+                ${escapeHtml(cat)}
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="space-y-3 mt-1">
+          ${filtered.length > 0
+            ? filtered.map(renderRequestCard).join('')
+            : `
+              <div class="card p-6 text-center mt-4">
+                <div class="w-11 h-11 rounded-2xl bg-[#ece8df] text-[#66706a] flex items-center justify-center mx-auto mb-3">
+                  <i data-lucide="radar" class="w-5 h-5"></i>
+                </div>
+                <p class="text-[14px] font-semibold text-[#1c2520]">Bu çevrede açık talep yok</p>
+                <p class="text-[12.5px] text-[#66706a] mt-1">Filtreyi değiştir veya ilk eşya sorusunu sen aç.</p>
+                ${state.activeCircle === 'mahalle' ? `<button id="expand-radius-btn" type="button" class="btn-soft mt-3.5 px-4 py-2 text-[12.5px]">500 m'ye genişlet</button>` : ''}
+              </div>
+            `
+          }
+        </div>
+
+        <p class="text-center text-[11px] text-[#7c8580] mt-5">
+          ${escapeHtml(circleObj.desc)} · Sadece kamusal buluşma noktaları
+        </p>
+      `;
+    }
+
+    function renderSearch() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const results = state.requests.filter(r => {
+        if (r.status === 'done' || isBlocked(r.owner)) return false;
+        if (r.distance > state.searchRadius) return false;
+        if (state.urgentOnly && !r.urgent) return false;
+        if (q && !(`${r.title} ${r.category} ${r.meetingPoint} ${r.note} ${r.circle}`.toLowerCase().includes(q))) return false;
+        return true;
+      });
+
+      return `
+        <header class="pt-2 pb-2.5">
+          <h1 class="text-[24px] font-extrabold tracking-tight text-[#1c2520]">Eşya Ara</h1>
+          <p class="text-[12.5px] text-[#66706a] mt-0.5">Açık talepleri veya komşuların hazır rafını incele</p>
+        </header>
+        <div class="grid grid-cols-2 gap-1 p-1 bg-[#ece8df] rounded-2xl mb-3">
+          <button type="button" data-search-mode="requests" class="py-1.5 rounded-xl text-[12.5px] font-semibold transition ${state.searchMode !== 'shelf' ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">Açık Talepler</button>
+          <button type="button" data-search-mode="shelf" class="py-1.5 rounded-xl text-[12.5px] font-semibold transition ${state.searchMode === 'shelf' ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">Hazır Eşya Rafı</button>
+        </div>
+
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-[#7c8580] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="search-input"
+            type="text"
+            value="${escapeHtml(state.searchQuery)}"
+            placeholder="Matkap, şarj, merdiven, çadır..."
+            class="w-full bg-white border border-black/10 rounded-2xl pl-10 pr-4 py-3 text-[14px] focus:outline-none focus:border-[#2f6f4e]"
+          />
+        </div>
+
+        <div class="card p-3.5 mt-3 space-y-3">
+          <div class="flex items-center justify-between text-[13px]">
+            <span class="font-semibold text-[#1c2520]">Mesafe Sınırı</span>
+            <span class="font-bold text-[#2f6f4e]">${state.searchRadius} m</span>
+          </div>
+          <input id="search-radius-slider" type="range" min="100" max="500" step="50" value="${state.searchRadius}" class="w-full" />
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[13px] font-semibold text-[#1c2520]">Sadece acil talepler</span>
+            <button id="urgent-toggle-btn" type="button" class="w-11 h-6 rounded-full p-0.5 transition ${state.urgentOnly ? 'bg-[#c25b3f]' : 'bg-[#d5d1c8]'}">
+              <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.urgentOnly ? 'translate-x-5' : 'translate-x-0'}"></div>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between mt-4 mb-2">
+          <span class="text-[12.5px] font-semibold text-[#66706a]">${results.length} sonuç</span>
+          ${q || state.urgentOnly || state.searchRadius < 500
+            ? `<button id="clear-search-btn" type="button" class="text-[12px] font-semibold text-[#2f6f4e]">Temizle</button>`
+            : ''
+          }
+        </div>
+
+        ${state.searchMode === 'shelf' ? `
+          <div class="space-y-2.5">
+            ${(state.shelfItems || [])
+              .filter(si => !q || `${si.title} ${si.category} ${si.owner}`.toLowerCase().includes(q))
+              .map(si => `
+                <div class="card p-3.5 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] flex items-center justify-center flex-shrink-0">
+                      <i data-lucide="${categoryIcon(si.category)}" class="w-4 h-4"></i>
+                    </div>
+                    <div class="min-w-0">
+                      <div class="text-[14px] font-bold truncate">${escapeHtml(si.title)}</div>
+                      <div class="text-[11.5px] text-[#66706a] truncate">${escapeHtml(si.owner)} · ${si.isMine ? 'Senin rafında' : fuzzyDistance(si.distance)}</div>
+                    </div>
+                  </div>
+                  ${si.isMine
+                    ? `<span class="text-[11px] font-semibold px-2 py-1 rounded-lg bg-[#ece8df] text-[#66706a] flex-shrink-0">Sende</span>`
+                    : `<button type="button" data-ask-shelf="${escapeHtml(si.title)}" data-ask-cat="${escapeHtml(si.category)}" class="btn-primary px-3 py-1.5 text-[11.5px] flex-shrink-0">Ödünç Sor</button>`
+                  }
+                </div>
+              `).join('') || `<div class="card p-6 text-center text-[13px] text-[#66706a]">Rafında eşleşen eşya yok.</div>`}
+          </div>
+        ` : `
+          <div class="space-y-3">
+            ${results.length > 0
+              ? results.map(renderRequestCard).join('')
+              : `<div class="card p-6 text-center text-[13px] text-[#66706a]">Aramana uygun talep bulunamadı.</div>`
+            }
+          </div>
+        `}
+      `;
+    }
+
+    function renderLoans() {
+      const active = getActiveLoans();
+      const done = state.requests.filter(r => r.status === 'done');
+
+      return `
+        <header class="pt-2 pb-3 flex items-center justify-between">
+          <div>
+            <h1 class="text-[24px] font-extrabold tracking-tight text-[#1c2520]">Ödünçler</h1>
+            <p class="text-[12.5px] text-[#66706a] mt-0.5">Güvenlik kalkanı ve buluşma takibi</p>
+          </div>
+          <button id="open-safety-center-btn" type="button" class="w-9 h-9 rounded-full bg-[#e6f0ea] text-[#2f6f4e] flex items-center justify-center">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+          </button>
+        </header>
+
+        <div class="space-y-3">
+          ${active.length > 0
+            ? active.map(item => {
+              const msgs = normalizeMessages(item.messages);
+              const timerText = formatCountdown(item.checkinEndsAt);
+              const isExpired = item.checkinEndsAt && Date.now() > item.checkinEndsAt;
+
+              return `
+                <div class="card p-4 space-y-3">
+                  <!-- Header: Title, PIN & Safety Status Pill -->
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <h3 class="text-[16px] font-bold text-[#1c2520]">${escapeHtml(item.title)}</h3>
+                        ${item.status === 'borrowed'
+                          ? `<span class="px-2 py-0.5 rounded-md bg-[#f6ede4] text-[#a8652e] text-[10.5px] font-mono font-bold">İade Kodu: ${escapeHtml(item.returnPin || '7319')}</span>`
+                          : `<span class="px-2 py-0.5 rounded-md bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-mono font-bold">Veriş Kodu: ${escapeHtml(item.pin || '4821')}</span>`
+                        }
+                      </div>
+                      <p class="text-[12px] text-[#66706a] mt-0.5 truncate">${escapeHtml(item.owner)} · ${escapeHtml(item.meetingPoint)}</p>
+                    </div>
+                    <button type="button" data-open-report="${escapeHtml(item.id)}" class="w-8 h-8 rounded-full bg-[#fef3f2] text-[#b42318] flex items-center justify-center flex-shrink-0" title="Şikâyet Et & Engelle" aria-label="Şikâyet Et ve Engelle">
+                      <i data-lucide="flag" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+
+                  <!-- Always-Visible Slim Safety Bar -->
+                  <div class="rounded-2xl p-2 ${isExpired ? 'bg-[#fef3f2] border border-[#b42318]/25' : 'bg-[#1c2520] text-white'}">
+                    <div class="flex items-center justify-between px-1 mb-1.5">
+                      <span class="text-[11px] font-semibold inline-flex items-center gap-1 ${isExpired ? 'text-[#b42318]' : 'text-white/85'}">
+                        <i data-lucide="${isExpired ? 'alert-triangle' : 'shield-check'}" class="w-3.5 h-3.5 ${isExpired ? 'text-[#b42318]' : 'text-[#7fd1a4]'}"></i>
+                        <span>${isExpired ? 'Check-in süresi doldu' : 'Güvenlik sayacı'}</span>
+                      </span>
+                      <span class="font-mono text-[12px] font-bold ${isExpired ? 'text-[#b42318]' : 'text-[#7fd1a4]'}" data-countdown-id="${escapeHtml(item.id)}">${escapeHtml(timerText)}</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                      <button type="button" data-safe-checkin="${escapeHtml(item.id)}" class="py-1.5 rounded-lg text-[11px] font-semibold bg-[#2f6f4e] text-white">Güvendeyim</button>
+                      <button type="button" data-share-safety="${escapeHtml(item.id)}" class="py-1.5 rounded-lg text-[11px] font-semibold ${isExpired ? 'bg-white border border-black/10 text-[#1c2520]' : 'bg-white/15 text-white'}">${item.sharedWithContact ? 'Paylaşıldı' : 'Paylaş'}</button>
+                      <button type="button" data-open-sos="${escapeHtml(item.id)}" class="py-1.5 rounded-lg text-[11px] font-bold bg-[#b42318] text-white">112 Acil</button>
+                    </div>
+                  </div>
+
+                  ${item.status === 'borrowed' ? `
+                    <div class="flex items-center justify-between gap-2 bg-[#f6ede4] border border-[#a8652e]/20 rounded-xl px-3 py-2">
+                      <div class="flex items-center gap-1.5 text-[12px] font-semibold text-[#a8652e]">
+                        <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                        <span>İadeye kalan: <strong>${escapeHtml(formatReturnLeft(item.returnDueAt))}</strong></span>
+                      </div>
+                      <button type="button" data-extend-loan="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-white text-[#a8652e] text-[11px] font-bold border border-[#a8652e]/20 flex-shrink-0">+1 saat uzat</button>
+                    </div>
+                  ` : ''}
+
+                  <!-- Mini Chat -->
+                  ${msgs.length > 0 ? `
+                    <div class="flex flex-col gap-1.5 bg-[#f7f5f0] rounded-xl p-2.5 max-h-36 overflow-y-auto">
+                      ${msgs.map(m => `
+                        ${m.sender === 'system'
+                          ? `<div class="px-2.5 py-1.5 rounded-xl bg-[#fef3f2] border border-[#b42318]/20 text-[#b42318] text-[11px] font-semibold flex items-center gap-1.5"><i data-lucide="shield-alert" class="w-3.5 h-3.5 flex-shrink-0"></i><span>${escapeHtml(m.text)}</span></div>`
+                          : `<div class="px-3 py-1.5 text-[12px] max-w-[85%] ${m.sender === 'me' ? 'msg-bubble-me' : 'msg-bubble-them'}">${escapeHtml(m.text)}</div>`
+                        }
+                      `).join('')}
+                    </div>
+                  ` : ''}
+
+                  <!-- Photo Preview if attached -->
+                  ${handoffPhotos[item.id] ? `
+                    <div class="flex items-center gap-2 bg-[#f7f5f0] rounded-xl px-2.5 py-1.5">
+                      <img src="${handoffPhotos[item.id]}" alt="Teslim fotoğrafı" class="w-8 h-8 rounded-lg object-cover border border-black/10" />
+                      <span class="text-[11.5px] font-medium text-[#525b55]">Teslim fotoğrafı eklendi</span>
+                    </div>
+                  ` : ''}
+
+                  <div class="chip-scroll">
+                    ${QUICK_MESSAGES.slice(0, 3).map(msg => `
+                      <button type="button" data-quick-msg="${escapeHtml(msg)}" data-msg-id="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-[#ece8df] text-[#1c2520] text-[11.5px] font-semibold flex-shrink-0">
+                        ${escapeHtml(msg)}
+                      </button>
+                    `).join('')}
+                  </div>
+
+                  <form class="flex items-center gap-1.5" data-chat-form="${escapeHtml(item.id)}">
+                    <label class="w-9 h-9 rounded-xl bg-[#f7f5f0] border border-black/10 text-[#525b55] flex items-center justify-center flex-shrink-0 cursor-pointer" title="Durum fotoğrafı ekle">
+                      <i data-lucide="camera" class="w-4 h-4"></i>
+                      <input type="file" accept="image/*" capture="environment" class="hidden" data-photo-input="${escapeHtml(item.id)}" />
+                    </label>
+                    <input type="text" maxlength="100" placeholder="Kısa mesaj yaz..." class="flex-1 min-w-0 bg-[#f7f5f0] border border-black/10 rounded-xl px-3 py-2 text-[12.5px] focus:outline-none focus:border-[#2f6f4e]" />
+                    <button type="submit" class="w-9 h-9 rounded-xl bg-[#2f6f4e] text-white flex items-center justify-center flex-shrink-0" aria-label="Gönder">
+                      <i data-lucide="send" class="w-4 h-4"></i>
+                    </button>
+                  </form>
+
+                  <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button" data-cancel-loan="${escapeHtml(item.id)}" class="btn-soft py-2 text-[12px]">${item.status === 'borrowed' ? 'Sorun Bildir' : 'İçime sinmedi · Çık'}</button>
+                    ${item.status === 'borrowed'
+                      ? `<button type="button" data-open-thanks="${escapeHtml(item.id)}" class="btn-primary py-2 text-[12px]">İade Kodu Gir & Kapat</button>`
+                      : `<button type="button" data-open-handoff="${escapeHtml(item.id)}" class="btn-primary py-2 text-[12px]">Veriş Kodu Gir</button>`
+                    }
+                  </div>
+                </div>
+              `;
+            }).join('')
+            : `
+              <div class="card p-6 text-center">
+                <div class="w-11 h-11 rounded-2xl bg-[#ece8df] text-[#66706a] flex items-center justify-center mx-auto mb-3">
+                  <i data-lucide="shield-check" class="w-5 h-5"></i>
+                </div>
+                <p class="text-[14px] font-semibold text-[#1c2520]">Aktif ödünç yok</p>
+                <p class="text-[12.5px] text-[#66706a] mt-1">Bir talebe "Bende var" dediğinde 10 dk check-in sayacı, yakınımla paylaş ve acil yardım kalkanı otomatik açılır.</p>
+                <button type="button" data-goto-home class="btn-primary mt-3.5 px-4 py-2 text-[12.5px]">Taleplere Dön</button>
+              </div>
+            `
+          }
+        </div>
+
+        ${done.length > 0 ? `
+          <h2 class="text-[13px] font-bold text-[#66706a] uppercase tracking-wider mt-6 mb-2.5">Tamamlananlar</h2>
+          <div class="space-y-2">
+            ${done.map(item => `
+              <div class="card p-3.5 flex items-center justify-between">
+                <div>
+                  <div class="text-[14px] font-semibold">${escapeHtml(item.title)}</div>
+                  <div class="text-[12px] text-[#66706a]">${escapeHtml(item.owner)} · ${escapeHtml(item.thanksBadge || 'Güven puanı eklendi')}</div>
+                </div>
+                <span class="text-[#2f6f4e]"><i data-lucide="check-circle-2" class="w-5 h-5"></i></span>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function renderProfile() {
+      const initials = state.profile.name
+        .split(' ')
+        .map(w => w[0] || '')
+        .join('')
+        .slice(0, 2)
+        .toUpperCase();
+
+      return `
+        <header class="pt-2 pb-2 flex items-center justify-between">
+          <div class="w-8"></div>
+          <h1 class="text-[18px] font-bold text-[#1c2520]">Profil</h1>
+          <button id="edit-profile-btn" type="button" class="w-8 h-8 rounded-full bg-white border border-black/10 flex items-center justify-center text-[#1c2520]" title="Profili düzenle">
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+          </button>
+        </header>
+
+        <div class="flex flex-col items-center text-center mt-2">
+          <div class="relative w-20 h-20 rounded-full bg-[#e6f0ea] border-2 border-white shadow flex items-center justify-center text-[24px] font-extrabold text-[#2f6f4e]">
+            ${escapeHtml(initials)}
+            ${state.profile.verified ? `
+              <span class="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-[#2f6f4e] text-white border-2 border-[#f7f5f0] flex items-center justify-center" title="Kimlik doğrulandı">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+              </span>
+            ` : ''}
+          </div>
+          <h2 class="text-[22px] font-extrabold tracking-tight mt-3">${escapeHtml(state.profile.name)}</h2>
+          <div class="flex items-center gap-2 mt-1.5 flex-wrap justify-center">
+            <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#2f6f4e] text-white text-[13px] font-semibold shadow-sm">
+              <i data-lucide="star" class="w-3.5 h-3.5 fill-current"></i>
+              <span>Güven Puanı ${state.profile.trustScore.toFixed(1)}</span>
+            </div>
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#e6f0ea] text-[#2f6f4e] text-[12px] font-semibold">
+              Sv.${getTrustLevel().level} · ${escapeHtml(getTrustLevel().label)}
+            </span>
+          </div>
+        </div>
+
+        <!-- Güvenlik Ayarları Kartı -->
+        <div class="card p-4 mt-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="shield" class="w-4 h-4 text-[#2f6f4e]"></i>
+              <h3 class="text-[13.5px] font-bold text-[#1c2520]">Güvenlik Kalkanı</h3>
+            </div>
+            <span class="text-[11px] font-semibold text-[#2f6f4e]">Aktif</span>
+          </div>
+          <div class="flex items-center justify-between text-[12.5px] pt-1 border-t border-black/5">
+            <div>
+              <div class="font-semibold text-[#1c2520]">Acil Durum Kişisi</div>
+              <div class="text-[#66706a] text-[11.5px]">${escapeHtml(state.profile.emergencyContact)}</div>
+            </div>
+            <button id="edit-emergency-btn" type="button" class="text-[12px] font-semibold text-[#2f6f4e]">Değiştir</button>
+          </div>
+          <div class="flex items-center justify-between text-[12.5px] pt-2 border-t border-black/5">
+            <div>
+              <div class="font-semibold text-[#1c2520]">Gece Modu (22:00–08:00)</div>
+              <div class="text-[#66706a] text-[11.5px]">Açık mahalle eşleşmesini kısıtla</div>
+            </div>
+            <button id="night-toggle-btn" type="button" class="w-11 h-6 rounded-full p-0.5 transition ${state.nightModeActive ? 'bg-[#1c2520]' : 'bg-[#d5d1c8]'}">
+              <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.nightModeActive ? 'translate-x-5' : 'translate-x-0'}"></div>
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-5">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-[13.5px] font-bold text-[#1c2520]">Bende Şunlar Var</h3>
+            <span class="text-[11px] text-[#66706a]">Sessiz bildirim filtresi</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${PROFILE_TAGS.map(tag => {
+              const selected = state.profile.tags.includes(tag);
+              return `
+                <button type="button" data-toggle-tag="${escapeHtml(tag)}" class="px-3 py-1.5 rounded-full text-[12.5px] font-semibold transition border ${selected ? 'bg-[#e6f0ea] border-[#2f6f4e] text-[#2f6f4e]' : 'bg-white border-black/10 text-[#525b55]'}">
+                  ${escapeHtml(tag)}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="card p-4 mt-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] flex items-center justify-center">
+              <i data-lucide="handshake" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="text-[15px] font-bold">${state.profile.completedCount} başarılı ödünç</div>
+              <div class="text-[12px] text-[#66706a]">Zamanında ve sorunsuz teslim</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-black/5">
+            ${(state.profile.badges || []).map(b => `
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#f7f5f0] text-[11.5px] font-semibold text-[#1c2520]">
+                <span>${escapeHtml(b.label)}</span>
+                <span class="text-[#2f6f4e]">×${b.count}</span>
+              </span>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="mt-4">
+          <h3 class="text-[13px] font-bold text-[#66706a] mb-2">Son Ödünçler</h3>
+          <div class="space-y-2">
+            ${state.history.slice(0, 4).map(h => `
+              <div class="bg-[#ece8df] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <span class="text-[13px] font-semibold text-[#1c2520]">${escapeHtml(h.title)}</span>
+                <span class="text-[11px] text-[#66706a] text-right">${escapeHtml(h.meta)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Hazır Eşya Rafım -->
+        <div class="mt-5">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-[13.5px] font-bold text-[#1c2520]">Bende Hazır Var (Rafım)</h3>
+            <button id="open-add-shelf-btn" type="button" class="text-[12px] font-semibold text-[#2f6f4e]">+ Ekle</button>
+          </div>
+          <div class="space-y-1.5">
+            ${(state.shelfItems || []).filter(i => i.isMine).map(i => `
+              <div class="bg-white border border-black/5 rounded-xl px-3 py-2 flex items-center justify-between">
+                <div class="flex items-center gap-2 min-w-0">
+                  <i data-lucide="${categoryIcon(i.category)}" class="w-3.5 h-3.5 text-[#2f6f4e]"></i>
+                  <span class="text-[12.5px] font-semibold truncate">${escapeHtml(i.title)}</span>
+                </div>
+                <button type="button" data-remove-shelf="${escapeHtml(i.id)}" class="text-[#7c8580] hover:text-[#b42318] p-1" aria-label="Sil">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            `).join('') || `<div class="text-[12px] text-[#66706a] py-2">Henüz hazır eşya eklemedin.</div>`}
+          </div>
+        </div>
+
+        <button id="replay-onboarding-btn" type="button" class="btn-soft w-full mt-5 py-2.5 text-[12.5px] flex items-center justify-center gap-1.5">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#2f6f4e]"></i>
+          <span>3 Kartlık Uygulama Tanıtımını Gör</span>
+        </button>
+
+        <button id="reset-demo-btn" type="button" class="w-full mt-6 py-2.5 text-[12px] font-semibold text-[#7c8580] hover:text-[#c25b3f] transition">
+          Demo verilerini sıfırla
+        </button>
+      `;
+    }
+
+    function renderModal() {
+      const root = document.getElementById('modal-root');
+      if (!activeModal) {
+        root.innerHTML = '';
+        return;
+      }
+
+      if (activeModal.type === 'detail') {
+        const item = state.requests.find(r => r.id === activeModal.id);
+        if (!item) { activeModal = null; root.innerHTML = ''; return; }
+        const nightLocked = state.nightModeActive && item.circle === 'mahalle' && item.status === 'open' && !item.isMine;
+        const tierLocked = Boolean(item.highValue && !getTrustLevel().canHighValue && item.status === 'open' && !item.isMine);
+        const canAccept = item.status === 'open' && !item.isMine && !nightLocked && !tierLocked;
+        const canComplete = item.status === 'matched' || item.status === 'borrowed';
+
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-[17px] font-bold">Talep Detayı</h2>
+                <div class="flex items-center gap-1.5">
+                  ${!item.isMine ? `
+                    <button type="button" data-open-report="${escapeHtml(item.id)}" class="w-8 h-8 rounded-full bg-[#fef3f2] text-[#b42318] flex items-center justify-center" title="Şikâyet Et / Engelle">
+                      <i data-lucide="flag" class="w-4 h-4"></i>
+                    </button>
+                  ` : ''}
+                  <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="radar-zone">
+                <div class="radar-ring pulse w-28 h-28"></div>
+                <div class="radar-ring w-36 h-36"></div>
+                <div class="radar-ring w-52 h-52" style="border-style:dashed; opacity:0.45;"></div>
+                <div class="relative z-10 flex flex-col items-center">
+                  <div class="w-11 h-11 rounded-full bg-[#2f6f4e] text-white shadow-lg flex items-center justify-center">
+                    <i data-lucide="${item.isPublicPoint ? 'camera' : 'map-pin'}" class="w-5 h-5"></i>
+                  </div>
+                  <div class="mt-2 px-3 py-1 rounded-full bg-white/95 shadow-sm text-[12px] font-bold text-[#1c2520]">
+                    ${escapeHtml(item.meetingPoint)}
+                  </div>
+                  <div class="mt-1 text-[11px] font-medium text-[#525b55]">
+                    ${item.isPublicPoint ? 'Kamusal / aydınlık nokta · Adres gizli' : `Kapalı çevre · Yaklaşık ${item.distance} m`}
+                  </div>
+                </div>
+              </div>
+
+              <div class="bg-[#e6f0ea] text-[#1c2520] rounded-xl px-3 py-2 mt-3 flex items-center gap-2 text-[11.5px]">
+                <i data-lucide="shield-check" class="w-4 h-4 text-[#2f6f4e] flex-shrink-0"></i>
+                <span>İlk buluşmalar sadece kamusal alanda yapılır. <strong>Ev içine asla girmeyin.</strong></span>
+              </div>
+
+              <div class="card p-4 mt-3">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-full bg-[#e6f0ea] text-[#2f6f4e] font-bold text-[13px] flex items-center justify-center">
+                      ${escapeHtml(item.owner.slice(0, 2).toUpperCase())}
+                    </div>
+                    <div>
+                      <div class="text-[14px] font-bold flex items-center gap-1">
+                        <span>${escapeHtml(item.owner)}</span>
+                        ${item.verified ? `<i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#2f6f4e]"></i>` : ''}
+                      </div>
+                      <div class="text-[11px] text-[#66706a]">Kimlik & telefon doğrulanmış · ${escapeHtml(item.timeAgo)}</div>
+                    </div>
+                  </div>
+                  <div class="inline-flex items-center gap-1 text-[13.5px] font-bold text-[#1c2520]">
+                    <span>${item.ownerScore.toFixed(1)}</span>
+                    <i data-lucide="star" class="w-3.5 h-3.5 text-[#d99b26] fill-current"></i>
+                  </div>
+                </div>
+
+                <div class="mt-3 pt-3 border-t border-black/5">
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#f7f5f0] text-[12px] font-semibold text-[#1c2520]">
+                    <i data-lucide="clock" class="w-3.5 h-3.5 text-[#2f6f4e]"></i>
+                    <span>Teslim: ${item.urgent ? '5 dk içinde' : escapeHtml(item.duration)}</span>
+                  </div>
+                  <h3 class="text-[18px] font-extrabold mt-2.5">${escapeHtml(item.title)}</h3>
+                  <p class="text-[13px] text-[#66706a] mt-1">${escapeHtml(item.note)}</p>
+                </div>
+              </div>
+
+              ${(item.reviews && item.reviews.length > 0) ? `
+                <div class="mt-3">
+                  <div class="text-[11.5px] font-bold uppercase tracking-wider text-[#66706a] mb-1.5">Son Değerlendirmeler</div>
+                  <div class="space-y-1.5">
+                    ${item.reviews.slice(0, 2).map(rv => {
+                      const neg = rv.stars <= 2;
+                      const mid = rv.stars === 3;
+                      const chipBg = neg ? 'bg-[#fef3f2] text-[#b42318]' : mid ? 'bg-[#f6ede4] text-[#a8652e]' : 'bg-[#e6f0ea] text-[#2f6f4e]';
+                      return `
+                        <div class="card p-3 text-[12px]">
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${chipBg}">${escapeHtml(rv.tag)}</span>
+                            <span class="font-bold text-[#1c2520] inline-flex items-center gap-0.5">${rv.stars}<i data-lucide="star" class="w-3 h-3 text-[#d99b26] fill-current"></i></span>
+                          </div>
+                          ${rv.note ? `<p class="text-[#525b55] mt-1.5 leading-snug">${escapeHtml(rv.note)}</p>` : ''}
+                          <div class="text-[10.5px] text-[#7c8580] mt-1">${escapeHtml(rv.by || 'Komşu')}</div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              <div class="mt-4">
+                ${canAccept ? `
+                  <button type="button" data-accept-req="${escapeHtml(item.id)}" class="btn-primary w-full py-3.5 text-[15px]">
+                    Güvenli Buluşmayı Başlat · Bende Var
+                  </button>
+                ` : nightLocked ? `
+                  <button type="button" disabled class="btn-soft w-full py-3 text-[13.5px]">
+                    Gece 22:00–08:00 arası açık eşleşme kapalı
+                  </button>
+                ` : tierLocked ? `
+                  <button type="button" disabled class="btn-soft w-full py-3 text-[13px]">
+                    Değerli eşya için Seviye 2 (3 sorunsuz teslim) gerekli
+                  </button>
+                ` : canComplete ? `
+                  <button type="button" data-open-thanks="${escapeHtml(item.id)}" class="btn-primary w-full py-3.5 text-[15px]">
+                    Teslim Tamamlandı (+Güven)
+                  </button>
+                ` : item.isMine ? `
+                  <button type="button" data-delete-req="${escapeHtml(item.id)}" class="btn-soft w-full py-3 text-[14px] text-[#c25b3f]">
+                    Talebi Kaldır
+                  </button>
+                ` : `
+                  <div class="text-center text-[13px] font-semibold text-[#66706a] py-2">Bu ödünç tamamlandı.</div>
+                `}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (activeModal.type === 'safetyCenter') {
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="shield-check" class="w-5 h-5 text-[#2f6f4e]"></i>
+                  <h2 class="text-[18px] font-extrabold">Güvenlik Kalkanı</h2>
+                </div>
+                <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <div class="text-[11px] font-bold uppercase tracking-wider text-[#66706a] mb-2">Hızlı Test Anahtarları</div>
+              <div class="card p-3.5 space-y-3 mb-4">
+                <div class="flex items-center justify-between gap-2.5">
+                  <div>
+                    <div class="text-[13px] font-bold text-[#1c2520]">Gece Kısıtlaması</div>
+                    <div class="text-[11.5px] text-[#66706a]">22:00–08:00 açık mahalleyi kilitler</div>
+                  </div>
+                  <button id="modal-night-toggle" type="button" class="w-11 h-6 rounded-full p-0.5 flex-shrink-0 transition ${state.nightModeActive ? 'bg-[#1c2520]' : 'bg-[#d5d1c8]'}">
+                    <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.nightModeActive ? 'translate-x-5' : 'translate-x-0'}"></div>
+                  </button>
+                </div>
+                <div class="flex items-center justify-between gap-2.5 pt-2.5 border-t border-black/5">
+                  <div>
+                    <div class="text-[13px] font-bold text-[#1c2520]">Yeni Hesap Limiti</div>
+                    <div class="text-[11.5px] text-[#66706a]">Değerli eşyalara Seviye 2+ sınırı</div>
+                  </div>
+                  <button id="modal-tier-toggle" type="button" class="w-11 h-6 rounded-full p-0.5 flex-shrink-0 transition ${state.newAccountSim ? 'bg-[#c25b3f]' : 'bg-[#d5d1c8]'}">
+                    <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.newAccountSim ? 'translate-x-5' : 'translate-x-0'}"></div>
+                  </button>
+                </div>
+              </div>
+
+              <div class="text-[11px] font-bold uppercase tracking-wider text-[#66706a] mb-2">Aktif Korumalar</div>
+              <div class="grid grid-cols-2 gap-2 text-[12px]">
+                <div class="card p-3">
+                  <i data-lucide="badge-check" class="w-4 h-4 text-[#2f6f4e] mb-1.5"></i>
+                  <div class="font-bold text-[#1c2520]">Kimlik Onayı</div>
+                  <div class="text-[11px] text-[#66706a]">Anonim hesap yok</div>
+                </div>
+                <div class="card p-3">
+                  <i data-lucide="camera" class="w-4 h-4 text-[#2f6f4e] mb-1.5"></i>
+                  <div class="font-bold text-[#1c2520]">Kamusal Nokta</div>
+                  <div class="text-[11px] text-[#66706a]">Ev içi buluşma yok</div>
+                </div>
+                <div class="card p-3">
+                  <i data-lucide="timer" class="w-4 h-4 text-[#2f6f4e] mb-1.5"></i>
+                  <div class="font-bold text-[#1c2520]">10 Dk Check-in</div>
+                  <div class="text-[11px] text-[#66706a]">112 & yakın paylaş</div>
+                </div>
+                <div class="card p-3">
+                  <i data-lucide="key-round" class="w-4 h-4 text-[#2f6f4e] mb-1.5"></i>
+                  <div class="font-bold text-[#1c2520]">Teslim PIN</div>
+                  <div class="text-[11px] text-[#66706a]">4 haneli doğrulama</div>
+                </div>
+                <div class="card p-3">
+                  <i data-lucide="message-square-warning" class="w-4 h-4 text-[#2f6f4e] mb-1.5"></i>
+                  <div class="font-bold text-[#1c2520]">Sohbet Filtresi</div>
+                  <div class="text-[11px] text-[#66706a]">Riskli mesaj engeli</div>
+                </div>
+                <div class="card p-3">
+                  <i data-lucide="map-pin-off" class="w-4 h-4 text-[#2f6f4e] mb-1.5"></i>
+                  <div class="font-bold text-[#1c2520]">Gizli Konum</div>
+                  <div class="text-[11px] text-[#66706a]">Yuvarlanmış bölge</div>
+                </div>
+              </div>
+
+              <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 mt-4 text-[14px]">Kapat</button>
+            </div>
+          </div>
+        `;
+      } else if (activeModal.type === 'sos') {
+        const item = state.requests.find(r => r.id === activeModal.id);
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="text-center">
+                <div class="w-12 h-12 rounded-2xl bg-[#fef3f2] text-[#b42318] flex items-center justify-center mx-auto mb-2.5">
+                  <i data-lucide="phone-call" class="w-6 h-6"></i>
+                </div>
+                <h2 class="text-[19px] font-extrabold text-[#b42318]">Acil Yardım (112)</h2>
+                <p class="text-[12.5px] text-[#66706a] mt-1">
+                  ${item ? `<strong>${escapeHtml(item.meetingPoint)}</strong> · ${escapeHtml(item.owner)} ile aktif buluşma bilgisi hazırlanır.` : 'Acil durum kişine konum ve buluşma bilgisi iletilir.'}
+                </p>
+              </div>
+              <div class="card p-3 mt-4 text-[12px] bg-[#f7f5f0]">
+                <div class="font-semibold">Acil Durum Kişisi:</div>
+                <div class="text-[#66706a] mt-0.5">${escapeHtml(state.profile.emergencyContact)}</div>
+              </div>
+              <div class="space-y-2 mt-4">
+                <button id="sim-notify-contact" type="button" class="btn-primary w-full py-3 text-[14px]">Acil Kişime Konum & Uyarı Gönder</button>
+                <button id="sim-call-112" type="button" class="btn-danger w-full py-3 text-[14px]">112 Acil Çağrı Başlat (Simülasyon)</button>
+                <button type="button" data-close-modal="btn" class="btn-soft w-full py-2.5 text-[13px]">Vazgeç</button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (activeModal.type === 'report') {
+        const item = state.requests.find(r => r.id === activeModal.id);
+        if (!item) { activeModal = null; root.innerHTML = ''; return; }
+        const chosen = activeModal.reason || REPORT_REASONS[0];
+
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <h2 class="text-[18px] font-extrabold text-[#b42318]">Şikâyet Et & Engelle</h2>
+              <p class="text-[12.5px] text-[#66706a] mt-1"><strong>${escapeHtml(item.owner)}</strong> hesabını anında engeller ve incelemeye alır.</p>
+              <div class="space-y-2 mt-4">
+                ${REPORT_REASONS.map(r => `
+                  <button type="button" data-pick-reason="${escapeHtml(r)}" class="w-full text-left px-3.5 py-2.5 rounded-xl border text-[13px] font-semibold transition ${r === chosen ? 'bg-[#fef3f2] border-[#b42318] text-[#b42318]' : 'bg-white border-black/10 text-[#1c2520]'}">
+                    ${escapeHtml(r)}
+                  </button>
+                `).join('')}
+              </div>
+              <button id="confirm-report-btn" type="button" class="btn-danger w-full py-3.5 text-[14.5px] mt-4">Şikâyet Et ve Engelle</button>
+              <button type="button" data-close-modal="btn" class="btn-soft w-full py-2.5 text-[13px] mt-2">Vazgeç</button>
+            </div>
+          </div>
+        `;
+      } else if (activeModal.type === 'handoffPin') {
+        const item = state.requests.find(r => r.id === activeModal.id);
+        if (!item) { activeModal = null; root.innerHTML = ''; return; }
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="text-center">
+                <div class="w-12 h-12 rounded-2xl bg-[#e6f0ea] text-[#2f6f4e] flex items-center justify-center mx-auto mb-2.5">
+                  <i data-lucide="key-round" class="w-6 h-6"></i>
+                </div>
+                <h2 class="text-[19px] font-extrabold">Eşya Veriş Onayı (1/2)</h2>
+                <p class="text-[12.5px] text-[#66706a] mt-1"><strong>${escapeHtml(item.title)}</strong> eşyasını verirken alıcının söylediği kodu gir.</p>
+              </div>
+              <div class="mt-4 bg-white border border-black/10 rounded-xl p-3 text-left">
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-[12px] font-bold text-[#1c2520]">Veriş Kodu</label>
+                  <span class="text-[10.5px] font-mono text-[#2f6f4e]">Demo: ${escapeHtml(item.pin || '4821')}</span>
+                </div>
+                <input id="handoff-pin-input" type="text" inputmode="numeric" maxlength="4" placeholder="4 haneli veriş kodu" class="w-full bg-[#f7f5f0] border border-black/10 rounded-lg px-3 py-2 text-[15px] font-mono tracking-[0.25em] text-center focus:outline-none focus:border-[#2f6f4e]" />
+              </div>
+              <button id="confirm-handoff-btn" type="button" class="btn-primary w-full py-3.5 text-[14.5px] mt-4">
+                Verişi Onayla (İade Kodu Oluştur)
+              </button>
+            </div>
+          </div>
+        `;
+      } else if (activeModal.type === 'thanks') {
+        const item = state.requests.find(r => r.id === activeModal.id);
+        if (!item) { activeModal = null; root.innerHTML = ''; return; }
+        const chosenStars = activeModal.stars || 5;
+        const starTags = TAGS_BY_STAR[chosenStars] || TAGS_BY_STAR[5];
+        const chosenBadge = starTags.includes(activeModal.badge) ? activeModal.badge : starTags[0];
+
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="text-center">
+                <div class="w-12 h-12 rounded-2xl bg-[#e6f0ea] text-[#2f6f4e] flex items-center justify-center mx-auto mb-2.5">
+                  <i data-lucide="sparkles" class="w-6 h-6"></i>
+                </div>
+                <h2 class="text-[19px] font-extrabold">İade Onayı & Teşekkür (2/2)</h2>
+                <p class="text-[12.5px] text-[#66706a] mt-1">${escapeHtml(item.owner)} ile <strong>${escapeHtml(item.title)}</strong> ödüncünü kapat</p>
+              </div>
+              <div class="flex items-center justify-center gap-2 mt-4">
+                ${[1, 2, 3, 4, 5].map(n => `
+                  <button type="button" data-pick-star="${n}" class="p-1.5 transition active:scale-90" aria-label="${n} yıldız">
+                    <i data-lucide="star" class="w-7 h-7 ${n <= chosenStars ? 'text-[#d99b26] fill-current' : 'text-[#d0cbc0]'}"></i>
+                  </button>
+                `).join('')}
+              </div>
+              <div class="mt-4 bg-white border border-black/10 rounded-xl p-3 text-left">
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-[12px] font-bold text-[#1c2520]">4 Haneli İade Kodu</label>
+                  <span class="text-[10.5px] font-mono text-[#a8652e]">Demo: ${escapeHtml(item.returnPin || '7319')}</span>
+                </div>
+                <input id="thanks-pin-input" type="text" inputmode="numeric" maxlength="4" value="${escapeHtml(activeModal.pinInput || '')}" placeholder="Alıcının kodunu gir" class="w-full bg-[#f7f5f0] border border-black/10 rounded-lg px-3 py-2 text-[15px] font-mono tracking-[0.25em] text-center focus:outline-none focus:border-[#2f6f4e]" />
+                <p class="text-[10.5px] text-[#66706a] mt-1.5 text-center">Gerçek uygulamada bu kod yalnızca eşyayı alan kişinin telefonunda görünür.</p>
+              </div>
+              <p class="text-[12.5px] font-semibold text-[#525b55] mt-4 mb-2">${chosenStars <= 2 ? 'Sorunu seç (diğer kullanıcıları bilgilendirir):' : chosenStars === 3 ? 'Deneyimini özetle:' : 'Etiket seç:'}</p>
+              <div class="flex flex-wrap gap-2">
+                ${starTags.map(b => {
+                  const sel = b === chosenBadge;
+                  const activeCls = chosenStars <= 2
+                    ? 'bg-[#b42318] border-[#b42318] text-white'
+                    : chosenStars === 3
+                      ? 'bg-[#a8652e] border-[#a8652e] text-white'
+                      : 'bg-[#2f6f4e] border-[#2f6f4e] text-white';
+                  return `
+                    <button type="button" data-pick-badge="${escapeHtml(b)}" class="px-3 py-1.5 rounded-full text-[12px] font-semibold border transition ${sel ? activeCls : 'bg-white border-black/10 text-[#1c2520]'}">
+                      ${escapeHtml(b)}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+              <div class="mt-3 text-left">
+                <label class="block text-[12px] font-semibold text-[#525b55] mb-1">Eklemek istediğin not (isteğe bağlı)</label>
+                <textarea id="thanks-note-input" rows="2" maxlength="120" placeholder="Örn: Zamanında geldi, sorunsuz teslim..." class="w-full bg-white border border-black/10 rounded-xl px-3 py-2 text-[12.5px] focus:outline-none focus:border-[#2f6f4e] resize-none">${escapeHtml(activeModal.noteInput || '')}</textarea>
+              </div>
+              <button id="confirm-thanks-btn" type="button" class="btn-primary w-full py-3.5 text-[15px] mt-5">
+                Onayla ve Güven Puanını Güncelle
+              </button>
+            </div>
+          </div>
+        `;
+      } else if (activeModal.type === 'notifications') {
+        const notifs = getRelevantNotifications();
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h2 class="text-[17px] font-bold">Sessiz Bildirimler</h2>
+                  <p class="text-[11.5px] text-[#66706a]">Sadece profilindeki kategorilere düşer</p>
+                </div>
+                <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="space-y-2.5">
+                ${notifs.length > 0 ? notifs.map(n => `
+                  <button type="button" data-notif-open="${escapeHtml(n.id)}" class="card w-full p-3.5 text-left flex items-center justify-between gap-2">
+                    <div>
+                      <div class="text-[13.5px] font-bold text-[#1c2520]">${escapeHtml(n.title)} aranıyor</div>
+                      <div class="text-[12px] text-[#66706a]">${escapeHtml(n.owner)} · ${n.distance} m · ${escapeHtml(n.meetingPoint)}</div>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-[#7c8580]"></i>
+                  </button>
+                `).join('') : `
+                  <div class="card p-5 text-center text-[13px] text-[#66706a]">
+                    Profilindeki etiketlere uygun yeni bildirim yok.
+                  </div>
+                `}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (activeModal.type === 'create') {
+        const points = state.activeCircle === 'mahalle' ? PUBLIC_MEETING_POINTS : PRIVATE_MEETING_POINTS;
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-[18px] font-bold">Yeni Eşya Sor</h2>
+                <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="bg-[#e6f0ea] text-[#1c2520] rounded-xl px-3 py-2 mb-3 text-[11.5px] flex items-center gap-2">
+                <i data-lucide="camera" class="w-4 h-4 text-[#2f6f4e] flex-shrink-0"></i>
+                <span>${state.activeCircle === 'mahalle' ? 'Mahalle modunda yalnızca kamusal ve aydınlık noktalar seçilebilir.' : 'Kapalı çevre modundasın, ev içine girmeden teslim önerilir.'}</span>
+              </div>
+              <form id="create-form" class="space-y-3">
+                <div>
+                  <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Ne lazım?</label>
+                  <input id="new-title" type="text" required maxlength="40" value="${escapeHtml(activeModal.prefillTitle || '')}" placeholder="Örn: Şarjlı vidalama, termos, merdiven..." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Kategori</label>
+                    <select id="new-category" class="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-[13.5px] focus:outline-none focus:border-[#2f6f4e]">
+                      ${CATEGORIES.filter(c => c !== 'Tümü').map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Ne kadar süre?</label>
+                    <select id="new-duration" class="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-[13.5px] focus:outline-none focus:border-[#2f6f4e]">
+                      ${DURATIONS.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('')}
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Güvenli buluşma noktası</label>
+                  <select id="new-point" class="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-[13.5px] focus:outline-none focus:border-[#2f6f4e]">
+                    ${points.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Kısa not (isteğe bağlı)</label>
+                  <input id="new-note" type="text" maxlength="90" placeholder="İşimi halledip hemen bırakırım." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[#2f6f4e]" />
+                </div>
+                <label class="flex items-center justify-between bg-white border border-black/10 rounded-xl px-3.5 py-2.5 cursor-pointer">
+                  <span class="text-[13px] font-semibold text-[#1c2520]">Acil lazım</span>
+                  <input id="new-urgent" type="checkbox" class="w-4 h-4 accent-[#c25b3f]" />
+                </label>
+                <button type="submit" class="btn-primary w-full py-3.5 text-[15px]">Çevreye Sor</button>
+              </form>
+            </div>
+          </div>
+        `;
+      } else if (activeModal.type === 'addShelf') {
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-[18px] font-bold">Hazır Rafına Ekle</h2>
+                <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <form id="shelf-form" class="space-y-3">
+                <div>
+                  <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Eşya adı</label>
+                  <input id="shelf-title-input" type="text" required maxlength="36" placeholder="Örn: Kamp sandalyesi, ütü, matkap..." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
+                </div>
+                <div>
+                  <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Kategori</label>
+                  <select id="shelf-cat-input" class="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-[13.5px] focus:outline-none focus:border-[#2f6f4e]">
+                    ${CATEGORIES.filter(c => c !== 'Tümü').map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
+                  </select>
+                </div>
+                <button type="submit" class="btn-primary w-full py-3 text-[14.5px]">Rafıma Ekle</button>
+              </form>
+            </div>
+          </div>
+        `;
+      } else if (activeModal.type === 'disputeSummary') {
+        const d = activeModal.data || {};
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center gap-2 text-[#b42318] mb-2">
+                <i data-lucide="file-warning" class="w-5 h-5"></i>
+                <h2 class="text-[18px] font-extrabold">Kayıt Özeti (Anlaşmazlık)</h2>
+              </div>
+              <p class="text-[12px] text-[#66706a] mb-3">Düşük puan (${d.stars || 1}★) nedeniyle tüm teslim kayıtları tek özette toplandı:</p>
+              <div class="card p-3.5 space-y-1.5 text-[12.5px]">
+                <div><span class="text-[#66706a]">Eşya:</span> <strong>${escapeHtml(d.title || '—')}</strong></div>
+                <div><span class="text-[#66706a]">Karşı taraf:</span> <strong>${escapeHtml(d.owner || '—')}</strong></div>
+                <div><span class="text-[#66706a]">Buluşma:</span> ${escapeHtml(d.meetingPoint || '—')}</div>
+                <div><span class="text-[#66706a]">Veriş / İade Kodu:</span> <span class="font-mono font-bold">${escapeHtml(d.pin || '—')} / ${escapeHtml(d.returnPin || '—')}</span></div>
+                <div><span class="text-[#66706a]">Etiket:</span> <span class="text-[#b42318] font-semibold">${escapeHtml(d.tag || '—')}</span></div>
+                ${d.note ? `<div><span class="text-[#66706a]">Not:</span> ${escapeHtml(d.note)}</div>` : ''}
+                <div><span class="text-[#66706a]">Teslim Fotoğrafı:</span> ${d.hasPhoto ? 'Eklendi (kayıtta mevcut)' : 'Eklenmedi'}</div>
+              </div>
+              <div class="grid grid-cols-2 gap-2 mt-4">
+                <button id="copy-dispute-btn" type="button" class="btn-soft py-2.5 text-[13px]">Özeti Kopyala</button>
+                <button type="button" data-close-modal="btn" class="btn-primary py-2.5 text-[13px]">Tamam</button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (activeModal.type === 'editProfile') {
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-[18px] font-bold">Profili Düzenle</h2>
+                <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <form id="profile-form" class="space-y-3.5">
+                <div>
+                  <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Görünecek İsim</label>
+                  <input id="profile-name-input" type="text" required maxlength="28" value="${escapeHtml(state.profile.name)}" class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
+                </div>
+                <div>
+                  <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Acil Durum Kişisi</label>
+                  <input id="profile-emergency-input" type="text" required maxlength="45" value="${escapeHtml(state.profile.emergencyContact)}" class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
+                </div>
+                <button type="submit" class="btn-primary w-full py-3 text-[14.5px]">Kaydet</button>
+              </form>
+            </div>
+          </div>
+        `;
+      }
+
+      lucide.createIcons({ nodes: [root] });
+      bindModalEvents();
+    }
+
+    function sendLoanMessage(id, text) {
+      const item = state.requests.find(r => r.id === id);
+      if (!item || !text.trim()) return;
+      item.messages = normalizeMessages(item.messages);
+      if (hasRiskyText(text)) {
+        item.messages.push({
+          sender: 'system',
+          text: 'Güvenlik uyarısı: Konum değiştirme veya uygulama dışına çıkma önerileri engellendi. Lütfen kamusal noktada kalın.'
+        });
+        saveState();
+        render();
+        showToast('Riskli ifade güvenlik filtresiyle engellendi');
+        return;
+      }
+      item.messages.push({ sender: 'me', text: text.trim() });
+      saveState();
+      render();
+
+      const replyText = AUTO_REPLIES[Math.floor(Math.random() * AUTO_REPLIES.length)];
+      const tid = setTimeout(() => {
+        const target = state.requests.find(r => r.id === id);
+        if (target && (target.status === 'matched' || target.status === 'borrowed')) {
+          target.messages = normalizeMessages(target.messages);
+          target.messages.push({ sender: 'them', text: replyText });
+          saveState();
+          if (state.activeTab === 'loans') render();
+          else showToast(target.owner + ': ' + replyText);
+        }
+      }, 950);
+      pendingReplyTimers.push(tid);
+    }
+
+    function completeLoan(id, badgeLabel = 'Hızır gibi yetişti', stars = 5, reviewNote = '') {
+      const item = state.requests.find(r => r.id === id);
+      if (!item) return;
+      item.status = 'done';
+      item.checkinEndsAt = null;
+      item.thanksBadge = `${stars}★ · ${badgeLabel}`;
+      item.reviewNote = reviewNote;
+      if (!Array.isArray(item.reviews)) item.reviews = [];
+      item.reviews.unshift({ stars, tag: badgeLabel, note: reviewNote, by: state.profile.name });
+      state.profile.completedCount += 1;
+      const delta = stars >= 4 ? 0.05 : stars === 3 ? 0 : -0.1;
+      state.profile.trustScore = Math.max(1.0, Math.min(5.0, Math.round((state.profile.trustScore + delta) * 10) / 10));
+
+      if (stars >= 4) {
+        if (!Array.isArray(state.profile.badges)) state.profile.badges = [];
+        const existing = state.profile.badges.find(b => b.label === badgeLabel);
+        if (existing) existing.count += 1;
+        else state.profile.badges.unshift({ label: badgeLabel, count: 1 });
+      }
+
+      const shortNote = reviewNote ? ` · "${reviewNote}"` : '';
+      state.history.unshift({
+        id: 'h-' + Date.now(),
+        title: item.title,
+        meta: `${stars}★ · ${badgeLabel}${shortNote}`
+      });
+      saveState();
+      if (stars <= 2) {
+        activeModal = {
+          type: 'disputeSummary',
+          data: {
+            title: item.title,
+            owner: item.owner,
+            meetingPoint: item.meetingPoint,
+            pin: item.pin || '—',
+            returnPin: item.returnPin || '—',
+            stars,
+            tag: badgeLabel,
+            note: reviewNote,
+            hasPhoto: Boolean(handoffPhotos[item.id])
+          }
+        };
+        render();
+        showToast('Kayıt özeti oluşturuldu');
+      } else {
+        activeModal = null;
+        render();
+        showToast('Teslim onaylandı · ' + badgeLabel);
+      }
+    }
+
+    function bindModalEvents() {
+      const root = document.getElementById('modal-root');
+      root.querySelectorAll('[data-close-modal]').forEach(el => {
+        el.addEventListener('click', (e) => {
+          if (el.dataset.closeModal === 'backdrop' && e.target !== el) return;
+          activeModal = null;
+          renderModal();
+        });
+      });
+
+      const modalTierToggle = document.getElementById('modal-tier-toggle');
+      if (modalTierToggle) {
+        modalTierToggle.addEventListener('click', () => {
+          state.newAccountSim = !state.newAccountSim;
+          saveState();
+          render();
+          showToast(state.newAccountSim ? 'Yeni hesap modu: Değerli eşyalar kilitlendi' : 'Normal hesap seviyesi aktif');
+        });
+      }
+
+      const modalNightToggle = document.getElementById('modal-night-toggle');
+      if (modalNightToggle) {
+        modalNightToggle.addEventListener('click', () => {
+          state.nightModeActive = !state.nightModeActive;
+          saveState();
+          render();
+          showToast(state.nightModeActive ? 'Gece kısıtlaması açıldı (22:00–08:00)' : 'Gece kısıtlaması kapatıldı');
+        });
+      }
+
+      root.querySelectorAll('[data-accept-req]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.requests.find(r => r.id === btn.dataset.acceptReq);
+          if (!item) return;
+          item.status = 'matched';
+          item.checkinEndsAt = Date.now() + 10 * 60 * 1000;
+          item.pin = generatePin();
+          item.sharedWithContact = false;
+          item.messages = normalizeMessages(item.messages);
+          item.messages.push({ sender: 'them', text: 'Harika! ' + item.meetingPoint + ' (aydınlık alan) noktasında bekliyorum.' });
+          saveState();
+          activeModal = null;
+          state.activeTab = 'loans';
+          render();
+          showToast('Güvenlik kalkanı ve 10 dk check-in açıldı');
+        });
+      });
+
+      root.querySelectorAll('[data-open-report]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeModal = { type: 'report', id: btn.dataset.openReport, reason: REPORT_REASONS[0] };
+          renderModal();
+        });
+      });
+
+      root.querySelectorAll('[data-pick-reason]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!activeModal || activeModal.type !== 'report') return;
+          activeModal.reason = btn.dataset.pickReason;
+          renderModal();
+        });
+      });
+
+      const confirmReport = document.getElementById('confirm-report-btn');
+      if (confirmReport) {
+        confirmReport.addEventListener('click', () => {
+          if (!activeModal || activeModal.type !== 'report') return;
+          const item = state.requests.find(r => r.id === activeModal.id);
+          if (item) {
+            if (!state.blockedOwners.includes(item.owner)) state.blockedOwners.push(item.owner);
+            item.status = 'open';
+            item.checkinEndsAt = null;
+            saveState();
+            showToast(item.owner + ' engellendi ve şikâyet kaydedildi');
+          }
+          activeModal = null;
+          render();
+        });
+      }
+
+      const simNotify = document.getElementById('sim-notify-contact');
+      if (simNotify) {
+        simNotify.addEventListener('click', () => {
+          activeModal = null;
+          renderModal();
+          showToast('Acil durum kişine konum ve buluşma uyarısı iletildi');
+        });
+      }
+
+      const sim112 = document.getElementById('sim-call-112');
+      if (sim112) {
+        sim112.addEventListener('click', () => {
+          activeModal = null;
+          renderModal();
+          showToast('Prototip: Gerçek uygulamada 112 araması başlatılır');
+        });
+      }
+
+      root.querySelectorAll('[data-open-thanks]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeModal = { type: 'thanks', id: btn.dataset.openThanks, badge: THANKS_BADGES[0], stars: 5 };
+          renderModal();
+        });
+      });
+
+      root.querySelectorAll('[data-pick-star]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!activeModal || activeModal.type !== 'thanks') return;
+          const st = Number(btn.dataset.pickStar);
+          activeModal.stars = st;
+          activeModal.badge = (TAGS_BY_STAR[st] || TAGS_BY_STAR[5])[0];
+          renderModal();
+        });
+      });
+
+      root.querySelectorAll('[data-pick-badge]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!activeModal || activeModal.type !== 'thanks') return;
+          activeModal.badge = btn.dataset.pickBadge;
+          renderModal();
+        });
+      });
+
+      const confirmHandoff = document.getElementById('confirm-handoff-btn');
+      if (confirmHandoff) {
+        confirmHandoff.addEventListener('click', () => {
+          if (!activeModal || activeModal.type !== 'handoffPin') return;
+          const item = state.requests.find(r => r.id === activeModal.id);
+          const inp = document.getElementById('handoff-pin-input');
+          const expected = (item && item.pin) ? item.pin : '4821';
+          if (!inp || inp.value.trim() !== expected) {
+            showToast('Veriş kodu eşleşmedi (Demo: ' + expected + ')');
+            return;
+          }
+          item.status = 'borrowed';
+          item.returnPin = generatePin();
+          item.returnDueAt = Date.now() + 2 * 60 * 60 * 1000;
+          item.checkinEndsAt = null;
+          item.messages = normalizeMessages(item.messages);
+          item.messages.push({ sender: 'system', text: 'Eşya teslim edildi. Geri alınırken İade Kodu kullanılacak.' });
+          saveState();
+          activeModal = null;
+          render();
+          showToast('Veriş onaylandı · İade kodu oluşturuldu: ' + item.returnPin);
+        });
+      }
+
+      const thanksNoteInp = document.getElementById('thanks-note-input');
+      if (thanksNoteInp) {
+        thanksNoteInp.addEventListener('input', (e) => {
+          if (activeModal && activeModal.type === 'thanks') {
+            activeModal.noteInput = e.target.value;
+          }
+        });
+      }
+
+      const pinInp = document.getElementById('thanks-pin-input');
+      if (pinInp) {
+        pinInp.addEventListener('input', (e) => {
+          if (activeModal && activeModal.type === 'thanks') {
+            activeModal.pinInput = e.target.value.replace(/[^0-9]/g, '').slice(0, 4);
+          }
+        });
+      }
+
+      const confirmThanks = document.getElementById('confirm-thanks-btn');
+      if (confirmThanks) {
+        confirmThanks.addEventListener('click', () => {
+          if (!activeModal || activeModal.type !== 'thanks') return;
+          const item = state.requests.find(r => r.id === activeModal.id);
+          const expected = (item && item.returnPin) ? item.returnPin : '7319';
+          const entered = (pinInp ? pinInp.value.trim() : '');
+          if (entered !== expected) {
+            showToast('Teslim PIN kodu eşleşmedi (Demo: ' + expected + ')');
+            return;
+          }
+          const noteInp = document.getElementById('thanks-note-input');
+          const st = activeModal.stars || 5;
+          const bList = TAGS_BY_STAR[st] || TAGS_BY_STAR[5];
+          const chosenTag = bList.includes(activeModal.badge) ? activeModal.badge : bList[0];
+          const noteVal = noteInp ? noteInp.value.trim() : (activeModal.noteInput || '');
+          completeLoan(activeModal.id, chosenTag, st, noteVal);
+        });
+      }
+
+      root.querySelectorAll('[data-notif-open]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeModal = { type: 'detail', id: btn.dataset.notifOpen };
+          renderModal();
+        });
+      });
+
+      root.querySelectorAll('[data-delete-req]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.requests = state.requests.filter(r => r.id !== btn.dataset.deleteReq);
+          saveState();
+          activeModal = null;
+          render();
+          showToast('Talep kaldırıldı');
+        });
+      });
+
+      const createForm = document.getElementById('create-form');
+      if (createForm) {
+        createForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const title = document.getElementById('new-title').value.trim();
+          if (!title) return;
+          const category = document.getElementById('new-category').value;
+          const duration = document.getElementById('new-duration').value;
+          const meetingPoint = document.getElementById('new-point').value;
+          const note = document.getElementById('new-note').value.trim() || 'İşimi halledip sorunsuz geri bırakırım.';
+          const urgent = document.getElementById('new-urgent').checked;
+
+          state.requests.unshift({
+            id: 'req-' + Date.now(),
+            circle: state.activeCircle,
+            title,
+            category,
+            distance: state.activeCircle === 'apartman' ? 15 : 50,
+            timeAgo: 'Az önce',
+            duration,
+            urgent,
+            owner: state.profile.name,
+            ownerScore: state.profile.trustScore,
+            verified: true,
+            meetingPoint,
+            isPublicPoint: meetingPoint !== 'Apartman Kapısı',
+            note,
+            status: 'open',
+            isMine: true,
+            messages: [],
+            checkinEndsAt: null,
+            sharedWithContact: false
+          });
+          state.selectedCategory = 'Tümü';
+          state.activeTab = 'home';
+          saveState();
+          activeModal = null;
+          render();
+          showToast('Güvenli noktalı talebin paylaşıldı');
+        });
+      }
+
+      const shelfForm = document.getElementById('shelf-form');
+      if (shelfForm) {
+        shelfForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const t = document.getElementById('shelf-title-input').value.trim();
+          const c = document.getElementById('shelf-cat-input').value;
+          if (!t) return;
+          if (!Array.isArray(state.shelfItems)) state.shelfItems = [];
+          state.shelfItems.unshift({ id: 'sh-' + Date.now(), title: t, category: c, owner: state.profile.name, distance: 0, isMine: true });
+          saveState();
+          activeModal = null;
+          render();
+          showToast(t + ' rafına eklendi');
+        });
+      }
+
+      const copyDispute = document.getElementById('copy-dispute-btn');
+      if (copyDispute && activeModal && activeModal.type === 'disputeSummary') {
+        copyDispute.addEventListener('click', () => {
+          const d = activeModal.data || {};
+          copyText(`Var mı? Kayıt Özeti | Eşya: ${d.title} | Kişi: ${d.owner} | Nokta: ${d.meetingPoint} | Kodlar: ${d.pin}/${d.returnPin} | Puan: ${d.stars}★ (${d.tag}) | Not: ${d.note || '-'}`);
+          showToast('Kayıt özeti panoya kopyalandı');
+        });
+      }
+
+      const profileForm = document.getElementById('profile-form');
+      if (profileForm) {
+        profileForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const nameVal = document.getElementById('profile-name-input').value.trim();
+          const emVal = document.getElementById('profile-emergency-input').value.trim();
+          if (nameVal) state.profile.name = nameVal;
+          if (emVal) state.profile.emergencyContact = emVal;
+          saveState();
+          activeModal = null;
+          render();
+          showToast('Profil ve güvenlik bilgisi güncellendi');
+        });
+      }
+    }
+
+    function bindContentEvents() {
+      const content = document.getElementById('app-content');
+
+      content.querySelectorAll('[data-open-detail]').forEach(card => {
+        card.addEventListener('click', () => {
+          activeModal = { type: 'detail', id: card.dataset.openDetail };
+          renderModal();
+        });
+      });
+
+      content.querySelectorAll('[data-circle]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeCircle = btn.dataset.circle;
+          state.selectedCategory = 'Tümü';
+          saveState();
+          render();
+        });
+      });
+
+      const safetyBtn = document.getElementById('open-safety-center-btn');
+      if (safetyBtn) {
+        safetyBtn.addEventListener('click', () => {
+          activeModal = { type: 'safetyCenter' };
+          renderModal();
+        });
+      }
+
+      const radiusBtn = document.getElementById('radius-cycle-btn');
+      if (radiusBtn) {
+        radiusBtn.addEventListener('click', () => {
+          const steps = [200, 300, 500];
+          const next = steps[(steps.indexOf(state.radius) + 1) % steps.length];
+          state.radius = next;
+          saveState();
+          render();
+          showToast('Çevre yarıçapı ' + next + ' m olarak güncellendi');
+        });
+      }
+
+      const copyBtn = document.getElementById('copy-invite-btn');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', () => {
+          const circleObj = CIRCLES.find(c => c.id === state.activeCircle);
+          if (!circleObj) return;
+          copyText(circleObj.invite);
+          showToast('Davet kodu kopyalandı: ' + circleObj.invite);
+        });
+      }
+
+      const notifBtn = document.getElementById('open-notif-btn');
+      if (notifBtn) {
+        notifBtn.addEventListener('click', () => {
+          state.seenNotifIds = getRelevantNotifications().map(n => n.id);
+          saveState();
+          activeModal = { type: 'notifications' };
+          render();
+        });
+      }
+
+      const expandBtn = document.getElementById('expand-radius-btn');
+      if (expandBtn) {
+        expandBtn.addEventListener('click', () => {
+          state.radius = 500;
+          saveState();
+          render();
+        });
+      }
+
+      const createBtn = document.getElementById('open-create-btn');
+      if (createBtn) {
+        createBtn.addEventListener('click', () => {
+          activeModal = { type: 'create' };
+          renderModal();
+        });
+      }
+
+      content.querySelectorAll('[data-category]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedCategory = btn.dataset.category;
+          saveState();
+          render();
+        });
+      });
+
+      const searchInput = document.getElementById('search-input');
+      if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+          state.searchQuery = e.target.value;
+          const pos = e.target.selectionStart;
+          render();
+          const newInput = document.getElementById('search-input');
+          if (newInput) {
+            newInput.focus();
+            newInput.setSelectionRange(pos, pos);
+          }
+        });
+      }
+
+      const slider = document.getElementById('search-radius-slider');
+      if (slider) {
+        slider.addEventListener('input', (e) => {
+          state.searchRadius = Number(e.target.value);
+          render();
+        });
+      }
+
+      const urgentBtn = document.getElementById('urgent-toggle-btn');
+      if (urgentBtn) {
+        urgentBtn.addEventListener('click', () => {
+          state.urgentOnly = !state.urgentOnly;
+          saveState();
+          render();
+        });
+      }
+
+      const clearBtn = document.getElementById('clear-search-btn');
+      if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+          state.searchQuery = '';
+          state.urgentOnly = false;
+          state.searchRadius = 500;
+          render();
+        });
+      }
+
+      content.querySelectorAll('[data-toggle-safety]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.toggleSafety;
+          expandedSafety[id] = !expandedSafety[id];
+          render();
+        });
+      });
+
+      content.querySelectorAll('[data-safe-checkin]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.requests.find(r => r.id === btn.dataset.safeCheckin);
+          if (!item) return;
+          item.checkinEndsAt = Date.now() + 10 * 60 * 1000;
+          saveState();
+          render();
+          showToast('Check-in yenilendi · 10 dk daha aktif');
+        });
+      });
+
+      content.querySelectorAll('[data-share-safety]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.requests.find(r => r.id === btn.dataset.shareSafety);
+          if (!item) return;
+          item.sharedWithContact = true;
+          const msg = `Var mı? güvenlik paylaşımı: ${item.owner} ile ${item.meetingPoint} noktasında buluşuyorum (${item.title}). 10 dk içinde dönerim.`;
+          copyText(msg);
+          saveState();
+          render();
+          showToast('Buluşma bilgisi kopyalandı & yakınına hazırlandı');
+        });
+      });
+
+      content.querySelectorAll('[data-open-sos]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeModal = { type: 'sos', id: btn.dataset.openSos };
+          renderModal();
+        });
+      });
+
+      content.querySelectorAll('[data-open-report]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeModal = { type: 'report', id: btn.dataset.openReport, reason: REPORT_REASONS[0] };
+          renderModal();
+        });
+      });
+
+      content.querySelectorAll('[data-photo-input]').forEach(inp => {
+        inp.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const id = inp.dataset.photoInput;
+          const reader = new FileReader();
+          reader.onload = () => {
+            handoffPhotos[id] = reader.result;
+            render();
+            showToast('Teslim durumu fotoğrafı eklendi');
+          };
+          reader.readAsDataURL(file);
+        });
+      });
+
+      content.querySelectorAll('[data-quick-msg]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          sendLoanMessage(btn.dataset.msgId, btn.dataset.quickMsg);
+        });
+      });
+
+      content.querySelectorAll('[data-chat-form]').forEach(form => {
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = form.querySelector('input');
+          if (!input || !input.value.trim()) return;
+          sendLoanMessage(form.dataset.chatForm, input.value);
+        });
+      });
+
+      content.querySelectorAll('[data-open-handoff]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          activeModal = { type: 'handoffPin', id: btn.dataset.openHandoff };
+          renderModal();
+        });
+      });
+
+      content.querySelectorAll('[data-open-thanks]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          activeModal = { type: 'thanks', id: btn.dataset.openThanks, badge: THANKS_BADGES[0], stars: 5 };
+          renderModal();
+        });
+      });
+
+      content.querySelectorAll('[data-cancel-loan]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const item = state.requests.find(r => r.id === btn.dataset.cancelLoan);
+          if (!item) return;
+          if (item.status === 'borrowed') {
+            activeModal = { type: 'report', id: item.id, reason: REPORT_REASONS[0] };
+            renderModal();
+            return;
+          }
+          item.status = 'open';
+          item.checkinEndsAt = null;
+          item.messages = [];
+          saveState();
+          render();
+          showToast('Güvenli çıkış yapıldı · Puan kaybı yok');
+        });
+      });
+
+      const gotoHome = content.querySelector('[data-goto-home]');
+      if (gotoHome) {
+        gotoHome.addEventListener('click', () => {
+          state.activeTab = 'home';
+          render();
+        });
+      }
+
+      content.querySelectorAll('[data-toggle-tag]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tag = btn.dataset.toggleTag;
+          if (state.profile.tags.includes(tag)) {
+            state.profile.tags = state.profile.tags.filter(t => t !== tag);
+          } else {
+            state.profile.tags.push(tag);
+          }
+          saveState();
+          render();
+        });
+      });
+
+      const editProfileBtn = document.getElementById('edit-profile-btn');
+      if (editProfileBtn) {
+        editProfileBtn.addEventListener('click', () => {
+          activeModal = { type: 'editProfile' };
+          renderModal();
+        });
+      }
+
+      const editEmergencyBtn = document.getElementById('edit-emergency-btn');
+      if (editEmergencyBtn) {
+        editEmergencyBtn.addEventListener('click', () => {
+          activeModal = { type: 'editProfile' };
+          renderModal();
+        });
+      }
+
+      const nightBtn = document.getElementById('night-toggle-btn');
+      if (nightBtn) {
+        nightBtn.addEventListener('click', () => {
+          state.nightModeActive = !state.nightModeActive;
+          saveState();
+          render();
+          showToast(state.nightModeActive ? 'Gece kısıtlaması açıldı' : 'Gece kısıtlaması kapatıldı');
+        });
+      }
+
+      content.querySelectorAll('[data-search-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.searchMode = btn.dataset.searchMode;
+          saveState();
+          render();
+        });
+      });
+
+      content.querySelectorAll('[data-ask-shelf]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeModal = { type: 'create', prefillTitle: btn.dataset.askShelf };
+          renderModal();
+        });
+      });
+
+      content.querySelectorAll('[data-extend-loan]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.requests.find(r => r.id === btn.dataset.extendLoan);
+          if (!item) return;
+          item.returnDueAt = (item.returnDueAt || Date.now()) + 60 * 60 * 1000;
+          item.messages = normalizeMessages(item.messages);
+          item.messages.push({ sender: 'me', text: 'Müsaitsen iade süresini +1 saat uzatabilir miyiz?' });
+          saveState();
+          render();
+          showToast('İade süresi +1 saat uzatıldı');
+        });
+      });
+
+      const addShelfBtn = document.getElementById('open-add-shelf-btn');
+      if (addShelfBtn) {
+        addShelfBtn.addEventListener('click', () => {
+          activeModal = { type: 'addShelf' };
+          renderModal();
+        });
+      }
+
+      content.querySelectorAll('[data-remove-shelf]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.shelfItems = (state.shelfItems || []).filter(i => i.id !== btn.dataset.removeShelf);
+          saveState();
+          render();
+          showToast('Eşya rafından kaldırıldı');
+        });
+      });
+
+      const replayOnb = document.getElementById('replay-onboarding-btn');
+      if (replayOnb) {
+        replayOnb.addEventListener('click', () => {
+          onboardingStep = 0;
+          state.onboardingSeen = false;
+          renderOnboarding();
+        });
+      }
+
+      const resetBtn = document.getElementById('reset-demo-btn');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+          pendingReplyTimers.forEach(t => clearTimeout(t));
+          pendingReplyTimers = [];
+          state = structuredClone(DEFAULT_STATE);
+          saveState();
+          render();
+          showToast('Demo verileri sıfırlandı');
+        });
+      }
+    }
+
+    const ONBOARDING_CARDS = [
+      { icon: 'map-pin', title: 'Kamusal Noktada Buluş', desc: 'Tam adresin gizli kalır. Açık mahallede yalnızca market önü, site güvenliği gibi aydınlık noktalar seçilir.' },
+      { icon: 'key-round', title: 'İki Aşamalı PIN Kodu', desc: 'Eşyayı verirken Veriş Kodu, geri alırken İade Kodu girilir. Hem eşyan hem kaydın güvendedir.' },
+      { icon: 'star', title: 'Gerçek Güven Puanı', desc: '1–5 yıldıza göre değişen etiketler ve yorumlar sayesinde takastan önce karşı tarafı tanırsın.' }
+    ];
+    let onboardingStep = 0;
+
+    function renderOnboarding() {
+      const root = document.getElementById('onboarding-root');
+      if (!root) return;
+      if (state.onboardingSeen) {
+        root.innerHTML = '';
+        return;
+      }
+      const card = ONBOARDING_CARDS[onboardingStep] || ONBOARDING_CARDS[0];
+      const isLast = onboardingStep >= ONBOARDING_CARDS.length - 1;
+      root.innerHTML = `
+        <div class="absolute inset-0 z-50 bg-[#1d392d] text-white flex flex-col justify-between p-7">
+          <div class="flex items-center justify-between pt-4">
+            <span class="text-[13px] font-bold text-[#7fd1a4]">Var mı?</span>
+            <button id="skip-onb-btn" type="button" class="text-[12.5px] font-semibold text-white/70 hover:text-white">Atla</button>
+          </div>
+          <div class="text-center flex flex-col items-center">
+            <div class="w-16 h-16 rounded-3xl bg-white/10 border border-white/15 text-[#7fd1a4] flex items-center justify-center mb-5">
+              <i data-lucide="${card.icon}" class="w-8 h-8"></i>
+            </div>
+            <h2 class="text-[24px] font-extrabold tracking-tight">${escapeHtml(card.title)}</h2>
+            <p class="text-[14px] text-white/75 mt-2.5 leading-relaxed max-w-[280px]">${escapeHtml(card.desc)}</p>
+            <div class="flex items-center gap-2 mt-6">
+              ${ONBOARDING_CARDS.map((_, i) => `<span class="h-1.5 rounded-full transition-all ${i === onboardingStep ? 'w-6 bg-[#7fd1a4]' : 'w-1.5 bg-white/30'}"></span>`).join('')}
+            </div>
+          </div>
+          <button id="next-onb-btn" type="button" class="w-full py-3.5 rounded-2xl bg-[#f7f5f0] text-[#1c2520] font-bold text-[15px]">
+            ${isLast ? 'Uygulamaya Başla' : 'Devam Et'}
+          </button>
+        </div>
+      `;
+      lucide.createIcons({ nodes: [root] });
+      const skip = document.getElementById('skip-onb-btn');
+      if (skip) skip.addEventListener('click', () => { state.onboardingSeen = true; saveState(); renderOnboarding(); });
+      const next = document.getElementById('next-onb-btn');
+      if (next) next.addEventListener('click', () => {
+        if (isLast) { state.onboardingSeen = true; saveState(); renderOnboarding(); }
+        else { onboardingStep += 1; renderOnboarding(); }
+      });
+    }
+
+    function startCountdownLoop() {
+      if (countdownInterval) clearInterval(countdownInterval);
+      countdownInterval = setInterval(() => {
+        document.querySelectorAll('[data-countdown-id]').forEach(el => {
+          const item = state.requests.find(r => r.id === el.dataset.countdownId);
+          if (item && item.checkinEndsAt) {
+            el.textContent = formatCountdown(item.checkinEndsAt);
+          }
+        });
+      }, 1000);
+    }
+
+    function render() {
+      const content = document.getElementById('app-content');
+      if (state.activeTab === 'home') {
+        content.innerHTML = renderHome();
+      } else if (state.activeTab === 'search') {
+        content.innerHTML = renderSearch();
+      } else if (state.activeTab === 'loans') {
+        content.innerHTML = renderLoans();
+      } else if (state.activeTab === 'profile') {
+        content.innerHTML = renderProfile();
+      }
+      updateNav();
+      lucide.createIcons({ nodes: [content] });
+      bindContentEvents();
+      renderModal();
+      renderOnboarding();
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.dataset.tab;
+        saveState();
+        render();
+      });
+    });
+
+    startCountdownLoop();
+    render();
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
