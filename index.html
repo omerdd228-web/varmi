@@ -396,10 +396,34 @@
     let sbClient = null;
     let dbStatus = 'connecting'; // 'live' | 'offline' | 'connecting'
     let currentUser = null;
-    let authMode = 'login'; // 'login' | 'signup'
+    let authMode = 'login'; // 'login' | 'signup' | 'forgot' | 'reset'
     let guestBypass = false;
     let authErrorMsg = '';
+    let authSuccessMsg = '';
     let authLoading = false;
+
+    function trAuthError(err) {
+      const msg = String((err && err.message) || err || '').toLowerCase();
+      if (msg.includes('already registered') || msg.includes('already exists')) {
+        return 'Bu e-posta zaten kayıtlı. "Giriş Yap" sekmesinden dene veya "Şifremi unuttum" ile şifreni sıfırla.';
+      }
+      if (msg.includes('email not confirmed')) {
+        return 'Bu e-posta henüz onaylanmamış. Gelen kutunu kontrol et (veya Supabase Auth ayarında "Confirm email" anahtarını kapat).';
+      }
+      if (msg.includes('invalid login credentials') || msg.includes('invalid credentials')) {
+        return 'E-posta veya şifre hatalı (eğer yeni kayıt olduysan e-posta onayı bekliyor olabilir).';
+      }
+      if (msg.includes('rate limit') || msg.includes('too many')) {
+        return 'Çok sık deneme yapıldı. Lütfen 1 dakika bekleyip tekrar dene.';
+      }
+      if (msg.includes('password should be at least')) {
+        return 'Şifre en az 6 karakter olmalı.';
+      }
+      if (msg.includes('invalid email')) {
+        return 'Lütfen geçerli bir e-posta adresi gir.';
+      }
+      return (err && err.message) ? err.message : 'İşlem tamamlanamadı, lütfen tekrar dene.';
+    }
     let myReqIds = (() => {
       try { return JSON.parse(localStorage.getItem(MY_REQ_KEY) || '[]'); } catch (e) { return []; }
     })();
@@ -495,6 +519,15 @@
       if (!sbClient || !user) return;
       try {
         try {
+          sbClient.auth.onAuthStateChange((event, session) => {
+            if (event === 'PASSWORD_RECOVERY') {
+              currentUser = session ? session.user : currentUser;
+              authMode = 'reset';
+              authErrorMsg = '';
+              authSuccessMsg = '';
+              renderAuthGate();
+            }
+          });
           const { data: sessionData } = await sbClient.auth.getSession();
           if (sessionData && sessionData.session && sessionData.session.user) {
             currentUser = sessionData.session.user;
@@ -548,11 +581,14 @@
     function renderAuthGate() {
       const root = document.getElementById('auth-root');
       if (!root) return;
-      if (currentUser || guestBypass) {
+      if ((currentUser && authMode !== 'reset') || guestBypass) {
         root.innerHTML = '';
         return;
       }
       const isSignup = authMode === 'signup';
+      const isForgot = authMode === 'forgot';
+      const isReset = authMode === 'reset';
+
       root.innerHTML = `
         <div class="absolute inset-0 z-50 bg-[#f7f5f0] flex flex-col justify-between p-6 overflow-y-auto">
           <div class="pt-6 text-center">
@@ -560,16 +596,21 @@
               <i data-lucide="shield-check" class="w-7 h-7"></i>
             </div>
             <h1 class="text-[28px] font-extrabold tracking-tight text-[#1c2520]">Var mı?</h1>
-            <p class="text-[13px] text-[#66706a] mt-1">Güvenli mahalle mikro-ödünç ağı</p>
+            <p class="text-[13px] text-[#66706a] mt-1">
+              ${isForgot ? 'Şifre sıfırlama bağlantısı gönderelim' : isReset ? 'Yeni şifreni belirle' : 'Güvenli mahalle mikro-ödünç ağı'}
+            </p>
           </div>
 
           <div class="my-auto py-4">
-            <div class="grid grid-cols-2 gap-1 p-1 bg-[#ece8df] rounded-2xl mb-4">
-              <button type="button" id="auth-tab-login" class="py-2 rounded-xl text-[13px] font-semibold transition ${!isSignup ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">Giriş Yap</button>
-              <button type="button" id="auth-tab-signup" class="py-2 rounded-xl text-[13px] font-semibold transition ${isSignup ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">Kayıt Ol</button>
-            </div>
+            ${!isForgot && !isReset ? `
+              <div class="grid grid-cols-2 gap-1 p-1 bg-[#ece8df] rounded-2xl mb-4">
+                <button type="button" id="auth-tab-login" class="py-2 rounded-xl text-[13px] font-semibold transition ${!isSignup ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">Giriş Yap</button>
+                <button type="button" id="auth-tab-signup" class="py-2 rounded-xl text-[13px] font-semibold transition ${isSignup ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">Kayıt Ol</button>
+              </div>
+            ` : ''}
 
-            ${authErrorMsg ? `<div class="mb-3 px-3 py-2 rounded-xl bg-[#fef3f2] border border-[#b42318]/20 text-[#b42318] text-[12px] font-semibold">${escapeHtml(authErrorMsg)}</div>` : ''}
+            ${authErrorMsg ? `<div class="mb-3 px-3 py-2.5 rounded-xl bg-[#fef3f2] border border-[#b42318]/20 text-[#b42318] text-[12px] font-semibold leading-snug">${escapeHtml(authErrorMsg)}</div>` : ''}
+            ${authSuccessMsg ? `<div class="mb-3 px-3 py-2.5 rounded-xl bg-[#e6f0ea] border border-[#2f6f4e]/25 text-[#2f6f4e] text-[12px] font-semibold leading-snug">${escapeHtml(authSuccessMsg)}</div>` : ''}
 
             <form id="auth-form" class="space-y-3">
               ${isSignup ? `
@@ -578,18 +619,50 @@
                   <input id="auth-name" type="text" required maxlength="28" placeholder="Örn: Ömer D." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
                 </div>
               ` : ''}
-              <div>
-                <label class="block text-[12px] font-semibold text-[#525b55] mb-1">E-posta</label>
-                <input id="auth-email" type="email" required placeholder="ornek@mail.com" class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
-              </div>
-              <div>
-                <label class="block text-[12px] font-semibold text-[#525b55] mb-1">Şifre</label>
-                <input id="auth-password" type="password" required minlength="6" placeholder="En az 6 karakter" class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
-              </div>
+
+              ${!isReset ? `
+                <div>
+                  <label class="block text-[12px] font-semibold text-[#525b55] mb-1">E-posta</label>
+                  <input id="auth-email" type="email" required placeholder="ornek@mail.com" class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
+                </div>
+              ` : ''}
+
+              ${!isForgot ? `
+                <div>
+                  <label class="block text-[12px] font-semibold text-[#525b55] mb-1">${isReset ? 'Yeni Şifre' : 'Şifre'}</label>
+                  <input id="auth-password" type="password" required minlength="6" placeholder="En az 6 karakter" class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
+                </div>
+              ` : ''}
+
               <button type="submit" class="btn-primary w-full py-3.5 text-[15px] mt-1" ${authLoading ? 'disabled' : ''}>
-                ${authLoading ? 'Bekleyin...' : isSignup ? 'Hesap Oluştur' : 'Giriş Yap'}
+                ${authLoading
+                  ? 'İşleniyor...'
+                  : isForgot
+                    ? 'Sıfırlama Bağlantısı Gönder'
+                    : isReset
+                      ? 'Yeni Şifreyi Kaydet'
+                      : isSignup
+                        ? 'Hesap Oluştur'
+                        : 'Giriş Yap'
+                }
               </button>
             </form>
+
+            ${!isSignup && !isForgot && !isReset ? `
+              <div class="text-center mt-3">
+                <button id="auth-forgot-btn" type="button" class="text-[12.5px] font-semibold text-[#2f6f4e] hover:underline">
+                  Şifremi unuttum
+                </button>
+              </div>
+            ` : ''}
+
+            ${isForgot ? `
+              <div class="text-center mt-3">
+                <button id="auth-back-login-btn" type="button" class="text-[12.5px] font-semibold text-[#66706a] hover:text-[#1c2520]">
+                  ← Giriş ekranına dön
+                </button>
+              </div>
+            ` : ''}
           </div>
 
           <div class="pb-2 text-center">
@@ -603,32 +676,50 @@
 
       const tabLogin = document.getElementById('auth-tab-login');
       const tabSignup = document.getElementById('auth-tab-signup');
-      if (tabLogin) tabLogin.addEventListener('click', () => { authMode = 'login'; authErrorMsg = ''; renderAuthGate(); });
-      if (tabSignup) tabSignup.addEventListener('click', () => { authMode = 'signup'; authErrorMsg = ''; renderAuthGate(); });
-
+      const forgotBtn = document.getElementById('auth-forgot-btn');
+      const backBtn = document.getElementById('auth-back-login-btn');
       const guestBtn = document.getElementById('auth-guest-btn');
-      if (guestBtn) guestBtn.addEventListener('click', () => { guestBypass = true; renderAuthGate(); render(); });
+
+      if (tabLogin) tabLogin.addEventListener('click', () => { authMode = 'login'; authErrorMsg = ''; authSuccessMsg = ''; renderAuthGate(); });
+      if (tabSignup) tabSignup.addEventListener('click', () => { authMode = 'signup'; authErrorMsg = ''; authSuccessMsg = ''; renderAuthGate(); });
+      if (forgotBtn) forgotBtn.addEventListener('click', () => { authMode = 'forgot'; authErrorMsg = ''; authSuccessMsg = ''; renderAuthGate(); });
+      if (backBtn) backBtn.addEventListener('click', () => { authMode = 'login'; authErrorMsg = ''; authSuccessMsg = ''; renderAuthGate(); });
+      if (guestBtn) guestBtn.addEventListener('click', () => { guestBypass = true; authErrorMsg = ''; authSuccessMsg = ''; renderAuthGate(); render(); });
 
       const form = document.getElementById('auth-form');
       if (form) {
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
           if (!sbClient) {
-            authErrorMsg = 'Veritabanı bağlantısı hazır değil. Misafir modunu deneyebilirsin.';
+            authErrorMsg = 'Veritabanı bağlantısı henüz hazır değil. Biraz bekleyip tekrar dene veya misafir moduna geç.';
             renderAuthGate();
             return;
           }
-          const email = document.getElementById('auth-email').value.trim();
-          const password = document.getElementById('auth-password').value;
+          const emailEl = document.getElementById('auth-email');
+          const passEl = document.getElementById('auth-password');
           const nameEl = document.getElementById('auth-name');
+          const email = emailEl ? emailEl.value.trim() : '';
+          const password = passEl ? passEl.value : '';
           const displayName = nameEl ? nameEl.value.trim() : '';
 
           authLoading = true;
           authErrorMsg = '';
+          authSuccessMsg = '';
           renderAuthGate();
 
           try {
-            if (authMode === 'signup') {
+            if (authMode === 'forgot') {
+              const redirectTo = window.location.origin + window.location.pathname;
+              const { error } = await sbClient.auth.resetPasswordForEmail(email, { redirectTo });
+              if (error) throw error;
+              authSuccessMsg = 'Şifre sıfırlama bağlantısı e-posta kutuna gönderildi (spam klasörünü de kontrol et).';
+            } else if (authMode === 'reset') {
+              const { error } = await sbClient.auth.updateUser({ password });
+              if (error) throw error;
+              authMode = 'login';
+              authSuccessMsg = 'Şifren güncellendi!';
+              showToast('Şifren başarıyla güncellendi');
+            } else if (authMode === 'signup') {
               const { data, error } = await sbClient.auth.signUp({
                 email,
                 password,
@@ -637,20 +728,20 @@
               if (error) throw error;
               if (data.session && data.user) {
                 currentUser = data.user;
-                await loadUserProfile(currentUser);
-                showToast('Hoş geldin ' + state.profile.name + '!');
+                loadUserProfile(currentUser).catch(() => {});
+                showToast('Hoş geldin ' + (displayName || email.split('@')[0]) + '!');
               } else {
-                authErrorMsg = 'Kayıt oluşturuldu! E-postanı onayla veya Supabase Auth ayarından "Confirm email" seçeneğini kapat.';
+                authSuccessMsg = 'Kayıt alındı! E-posta gelen kutundaki onay bağlantısına tıkla (veya Supabase ayarında Confirm email seçeneğini kapatıp tekrar giriş yap).';
               }
             } else {
               const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
               if (error) throw error;
               currentUser = data.user;
-              await loadUserProfile(currentUser);
-              showToast('Tekrar hoş geldin ' + state.profile.name + '!');
+              loadUserProfile(currentUser).catch(() => {});
+              showToast('Tekrar hoş geldin!');
             }
           } catch (err) {
-            authErrorMsg = (err && err.message) ? err.message : 'Giriş yapılamadı. Bilgilerini kontrol et.';
+            authErrorMsg = trAuthError(err);
           } finally {
             authLoading = false;
             renderAuthGate();
