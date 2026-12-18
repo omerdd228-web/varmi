@@ -388,7 +388,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'varmi_proto_state_v4';
+    const STORAGE_KEY = 'varmi_proto_state_v5';
     const MY_REQ_KEY = 'varmi_my_req_ids_v1';
     const SUPABASE_URL = 'https://bdvtyaimrpjgseymcdtb.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Vqf0n74NhSdKFtdggLyQdw_5XTy2DKh';
@@ -523,6 +523,53 @@
       } catch (e) {}
     }
 
+    function dbRowToShelfItem(row) {
+      return {
+        id: row.id,
+        title: row.title || '',
+        category: row.category || 'Alet',
+        owner: row.owner || 'Komşu',
+        ownerId: row.owner_id || null,
+        distance: Number(row.distance ?? 150),
+        isMine: Boolean(currentUser && row.owner_id && row.owner_id === currentUser.id)
+      };
+    }
+
+    async function loadShelfItemsDb() {
+      if (!sbClient) return;
+      try {
+        const { data, error } = await sbClient
+          .from('shelf_items')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (!error && Array.isArray(data)) {
+          state.shelfItems = data.map(dbRowToShelfItem);
+          saveState();
+        }
+      } catch (e) {}
+    }
+
+    async function upsertShelfItemDb(item) {
+      if (!sbClient || !item) return;
+      try {
+        await sbClient.from('shelf_items').upsert({
+          id: item.id,
+          owner_id: item.ownerId || (currentUser ? currentUser.id : null),
+          owner: item.owner || state.profile.name || 'Komşu',
+          title: item.title || '',
+          category: item.category || 'Alet',
+          distance: Number(item.distance ?? 0)
+        });
+      } catch (e) {}
+    }
+
+    async function deleteShelfItemDb(id) {
+      if (!sbClient || !id) return;
+      try {
+        await sbClient.from('shelf_items').delete().eq('id', id);
+      } catch (e) {}
+    }
+
     async function loadUserProfile(user) {
       if (!sbClient || !user) return;
       try {
@@ -536,9 +583,12 @@
           state.profile.name = data.display_name || state.profile.name;
           state.profile.trustScore = Number(data.trust_score ?? 5.0);
           state.profile.completedCount = Number(data.completed_count ?? 0);
-          state.profile.emergencyContact = data.emergency_contact || state.profile.emergencyContact;
+          state.profile.emergencyContact = data.emergency_contact || '';
           if (Array.isArray(data.tags)) state.profile.tags = data.tags;
+          if (Array.isArray(data.badges)) state.profile.badges = data.badges;
+          if (Array.isArray(data.history)) state.history = data.history;
           saveState();
+          render();
         } else if (!error && !data) {
           const fallbackName = (user.user_metadata && user.user_metadata.display_name) || (user.email ? user.email.split('@')[0] : 'Komşu');
           state.profile.name = fallbackName;
@@ -547,8 +597,10 @@
             display_name: fallbackName,
             trust_score: 5.0,
             completed_count: 0,
-            emergency_contact: state.profile.emergencyContact,
-            tags: state.profile.tags
+            emergency_contact: state.profile.emergencyContact || '',
+            tags: state.profile.tags || [],
+            badges: [],
+            history: []
           });
           saveState();
         }
@@ -563,8 +615,10 @@
           display_name: state.profile.name,
           trust_score: state.profile.trustScore,
           completed_count: state.profile.completedCount,
-          emergency_contact: state.profile.emergencyContact,
-          tags: state.profile.tags
+          emergency_contact: state.profile.emergencyContact || '',
+          tags: state.profile.tags || [],
+          badges: state.profile.badges || [],
+          history: (state.history || []).slice(0, 20)
         });
       } catch (e) {}
     }
@@ -774,6 +828,7 @@
                 currentUser = data.user;
                 authLoading = false;
                 loadUserProfile(currentUser).catch(() => {});
+                loadShelfItemsDb().then(() => render()).catch(() => {});
                 render();
                 showToast('Hoş geldin ' + finalName + '!');
                 return;
@@ -790,6 +845,7 @@
                 currentUser = data.user;
                 authLoading = false;
                 loadUserProfile(currentUser).catch(() => {});
+                loadShelfItemsDb().then(() => render()).catch(() => {});
                 render();
                 showToast('Tekrar hoş geldin!');
                 return;
@@ -858,6 +914,8 @@
           saveState();
         }
 
+        await loadShelfItemsDb();
+
         dbStatus = 'live';
         render();
 
@@ -875,6 +933,28 @@
               const oldId = payload.old && payload.old.id;
               if (oldId) {
                 state.requests = state.requests.filter(r => r.id !== oldId);
+                saveState();
+                render();
+              }
+            }
+          })
+          .subscribe();
+
+        sbClient
+          .channel('varmi-shelf-live')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'shelf_items' }, (payload) => {
+            if (!Array.isArray(state.shelfItems)) state.shelfItems = [];
+            if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+              const incoming = dbRowToShelfItem(payload.new);
+              const idx = state.shelfItems.findIndex(i => i.id === incoming.id);
+              if (idx >= 0) state.shelfItems[idx] = incoming;
+              else state.shelfItems.unshift(incoming);
+              saveState();
+              render();
+            } else if (payload.eventType === 'DELETE') {
+              const oldId = payload.old && payload.old.id;
+              if (oldId) {
+                state.shelfItems = state.shelfItems.filter(i => i.id !== oldId);
                 saveState();
                 render();
               }
@@ -975,13 +1055,7 @@
       newAccountSim: false,
       searchMode: 'requests',
       onboardingSeen: false,
-      shelfItems: [
-        { id: 'sh-1', title: 'Şarjlı Matkap', category: 'Alet', owner: 'Mert Y.', distance: 0, isMine: true },
-        { id: 'sh-2', title: 'Termos (1.5 L)', category: 'Kamp', owner: 'Mert Y.', distance: 0, isMine: true },
-        { id: 'sh-3', title: 'Kamp Sandalyesi (2x)', category: 'Kamp', owner: 'Selin A.', distance: 180, isMine: false },
-        { id: 'sh-4', title: 'El Mikseri', category: 'Mutfak', owner: 'Ece M. (D:8)', distance: 40, isMine: false },
-        { id: 'sh-5', title: 'HDMI Kablosu (3 m)', category: 'Teknoloji', owner: 'Burak Ö.', distance: 210, isMine: false }
-      ],
+      shelfItems: [],
       blockedOwners: [],
       profile: {
         name: 'Yeni Komşu',
@@ -1170,10 +1244,7 @@
           sharedWithContact: false
         }
       ],
-      history: [
-        { id: 'h-1', title: 'Matkap', meta: '2 gün önce · Tertemiz teslim' },
-        { id: 'h-2', title: 'Mutfak tartısı', meta: '1 hafta önce · Hızır gibi yetişti' }
-      ]
+      history: []
     };
 
     let state = loadState();
@@ -1608,7 +1679,7 @@
                     : `<button type="button" data-ask-shelf="${escapeHtml(si.title)}" data-ask-cat="${escapeHtml(si.category)}" class="btn-primary px-3 py-1.5 text-[11.5px] flex-shrink-0">Ödünç Sor</button>`
                   }
                 </div>
-              `).join('') || `<div class="card p-6 text-center text-[13px] text-[#66706a]">Rafında eşleşen eşya yok.</div>`}
+              `).join('') || `<div class="card p-6 text-center text-[13px] text-[#66706a]">Rafta henüz eşya yok. Profil sekmesinden kendi hazır eşyalarını ekleyebilirsin.</div>`}
           </div>
         ` : `
           <div class="space-y-3">
@@ -1891,12 +1962,12 @@
         <div class="mt-4">
           <h3 class="text-[13px] font-bold text-[#66706a] mb-2">Son Ödünçler</h3>
           <div class="space-y-2">
-            ${state.history.slice(0, 4).map(h => `
+            ${(state.history || []).slice(0, 4).map(h => `
               <div class="bg-[#ece8df] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
                 <span class="text-[13px] font-semibold text-[#1c2520]">${escapeHtml(h.title)}</span>
                 <span class="text-[11px] text-[#66706a] text-right">${escapeHtml(h.meta)}</span>
               </div>
-            `).join('')}
+            `).join('') || `<div class="bg-[#ece8df]/60 rounded-xl px-3.5 py-3 text-[12px] text-[#7c8580]">Henüz tamamlanan ödünç yok.</div>`}
           </div>
         </div>
 
@@ -2536,12 +2607,13 @@
       }
 
       const shortNote = reviewNote ? ` · "${reviewNote}"` : '';
-      saveUserProfileDb();
+      if (!Array.isArray(state.history)) state.history = [];
       state.history.unshift({
         id: 'h-' + Date.now(),
         title: item.title,
         meta: `${stars}★ · ${badgeLabel}${shortNote}`
       });
+      saveUserProfileDb();
       saveState();
       if (stars <= 2) {
         activeModal = {
@@ -2863,8 +2935,18 @@
           const c = document.getElementById('shelf-cat-input').value;
           if (!t) return;
           if (!Array.isArray(state.shelfItems)) state.shelfItems = [];
-          state.shelfItems.unshift({ id: 'sh-' + Date.now(), title: t, category: c, owner: state.profile.name, distance: 0, isMine: true });
+          const newShelfItem = {
+            id: 'sh-' + Date.now(),
+            title: t,
+            category: c,
+            owner: state.profile.name,
+            ownerId: currentUser ? currentUser.id : null,
+            distance: 0,
+            isMine: true
+          };
+          state.shelfItems.unshift(newShelfItem);
           saveState();
+          upsertShelfItemDb(newShelfItem);
           activeModal = null;
           render();
           showToast(t + ' rafına eklendi');
@@ -3224,8 +3306,10 @@
 
       content.querySelectorAll('[data-remove-shelf]').forEach(btn => {
         btn.addEventListener('click', () => {
-          state.shelfItems = (state.shelfItems || []).filter(i => i.id !== btn.dataset.removeShelf);
+          const removeId = btn.dataset.removeShelf;
+          state.shelfItems = (state.shelfItems || []).filter(i => i.id !== removeId);
           saveState();
+          deleteShelfItemDb(removeId);
           render();
           showToast('Eşya rafından kaldırıldı');
         });
