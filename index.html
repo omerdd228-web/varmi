@@ -2927,21 +2927,27 @@
                 lat: Number(pos.coords.latitude.toFixed(6)),
                 lng: Number(pos.coords.longitude.toFixed(6))
               };
+              const acc = pos.coords.accuracy ? Math.round(pos.coords.accuracy) : null;
               if (createMap && createMarker) {
-                createMap.setView([pendingCreateCoords.lat, pendingCreateCoords.lng], 16);
+                createMap.setView([pendingCreateCoords.lat, pendingCreateCoords.lng], 17);
                 createMarker.setLatLng([pendingCreateCoords.lat, pendingCreateCoords.lng]);
               }
               const lbl = document.getElementById('create-coords-label');
-              if (lbl) lbl.textContent = 'Konumun alındı — ince ayar için haritaya dokunabilirsin.';
+              if (lbl) {
+                lbl.textContent = 'Konumun alındı' + (acc ? ' (±' + acc + ' m)' : '') + ' — ince ayar için haritaya dokun.';
+              }
               locBtn.innerHTML = '<i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i><span>Konumumu Kullan</span>';
               lucide.createIcons({ nodes: [locBtn] });
             },
-            () => {
-              showToast('Konum alınamadı, haritaya dokunarak seçebilirsin');
+            (err) => {
+              let msg = 'Konum alınamadı, haritaya dokunarak seçebilirsin.';
+              if (err && err.code === 1) msg = 'Konum izni kapalı. Tarayıcı ayarlarından izin ver veya haritaya dokun.';
+              else if (err && err.code === 3) msg = 'GPS zaman aşımına uğradı, haritaya dokunarak seçebilirsin.';
+              showToast(msg);
               locBtn.innerHTML = '<i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i><span>Konumumu Kullan</span>';
               lucide.createIcons({ nodes: [locBtn] });
             },
-            { timeout: 8000 }
+            { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
           );
         });
       }
