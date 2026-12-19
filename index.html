@@ -372,7 +372,8 @@
         </div>
       </div>
 
-      <div id="toast-root"></div>
+      <div id="lightbox-root"></div>
+  <div id="toast-root"></div>
       <div id="app-content" class="app-scroll"></div>
 
       <nav class="nav-bar" aria-label="Alt menü">
@@ -1839,7 +1840,7 @@
               </div>
             </div>
             ${item.photoUrl ? `
-              <img src="${escapeHtml(item.photoUrl)}" alt="${escapeHtml(item.title)}" class="w-12 h-12 rounded-xl object-cover border border-black/10 flex-shrink-0" />
+              <img src="${escapeHtml(item.photoUrl)}" alt="${escapeHtml(item.title)}" class="w-12 h-12 rounded-xl object-cover border border-black/10 flex-shrink-0 cursor-zoom-in" data-lightbox-img="${escapeHtml(item.photoUrl)}" data-lightbox-title="${escapeHtml(item.title)}" data-lightbox-sub="${escapeHtml('Komşu: ' + item.owner)}" data-lightbox-note="${escapeHtml(item.note || '')}" />
             ` : `
               <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="background:${col.bg}; color:${col.fg};">
                 <i data-lucide="${categoryIcon(item.category)}" class="w-5 h-5"></i>
@@ -2038,7 +2039,7 @@
               .map(si => `
                 <div class="card p-3.5 flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    ${si.photoUrl ? `<img src="${escapeHtml(si.photoUrl)}" alt="${escapeHtml(si.title)}" class="w-10 h-10 rounded-xl object-cover border border-black/10 flex-shrink-0" />` : `<div class="w-9 h-9 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] flex items-center justify-center flex-shrink-0">
+                    ${si.photoUrl ? `<img src="${escapeHtml(si.photoUrl)}" alt="${escapeHtml(si.title)}" class="w-10 h-10 rounded-xl object-cover border border-black/10 flex-shrink-0 cursor-zoom-in" data-lightbox-img="${escapeHtml(si.photoUrl)}" data-lightbox-title="${escapeHtml(si.title)}" data-lightbox-sub="${escapeHtml(si.owner ? 'Komşu: ' + si.owner : 'Hazır Raf Eşyası')}" data-lightbox-note="${escapeHtml(si.note || '')}" />` : `<div class="w-9 h-9 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] flex items-center justify-center flex-shrink-0">
                       <i data-lucide="${categoryIcon(si.category)}" class="w-4 h-4"></i>
                     </div>`}
                     <div class="min-w-0">
@@ -2095,9 +2096,10 @@
                       </div>
                     </div>
                     ${item.offerPhotoUrl ? `
-                      <a href="${escapeHtml(item.offerPhotoUrl)}" target="_blank" rel="noopener" class="block rounded-2xl overflow-hidden border border-black/10 bg-[#ece8df]">
+                      <button type="button" class="block w-full rounded-2xl overflow-hidden border border-black/10 bg-[#ece8df] cursor-zoom-in relative" data-lightbox-img="${escapeHtml(item.offerPhotoUrl)}" data-lightbox-title="${escapeHtml(item.title)}" data-lightbox-sub="${escapeHtml('Komşu: ' + (item.offerBy || 'Komşu'))}" data-lightbox-note="${escapeHtml(item.offerNote || '')}" data-lightbox-req-id="${escapeHtml(item.isMine ? item.id : '')}">
                         <img src="${escapeHtml(item.offerPhotoUrl)}" alt="Teklif edilen eşya fotoğrafı" class="w-full max-h-56 object-cover" />
-                      </a>
+                        <span class="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-black/60 text-white text-[10.5px] font-semibold backdrop-blur-sm">Büyütmek için dokun</span>
+                      </button>
                     ` : ''}
                     ${item.offerNote ? `<div class="bg-[#f7f5f0] rounded-xl px-3 py-2 text-[12px] text-[#1c2520]"><strong>Not:</strong> ${escapeHtml(item.offerNote)}</div>` : ''}
                     ${item.isMine ? `
@@ -2423,7 +2425,7 @@
             ${(state.shelfItems || []).filter(i => i.isMine).map(i => `
               <div class="bg-white border border-black/5 rounded-xl px-3 py-2 flex items-center justify-between">
                 <div class="flex items-center gap-2 min-w-0">
-                  ${i.photoUrl ? `<img src="${escapeHtml(i.photoUrl)}" alt="${escapeHtml(i.title)}" class="w-8 h-8 rounded-lg object-cover border border-black/10 flex-shrink-0" />` : `<i data-lucide="${categoryIcon(i.category)}" class="w-3.5 h-3.5 text-[#2f6f4e]"></i>`}
+                  ${i.photoUrl ? `<img src="${escapeHtml(i.photoUrl)}" alt="${escapeHtml(i.title)}" class="w-8 h-8 rounded-lg object-cover border border-black/10 flex-shrink-0 cursor-zoom-in" data-lightbox-img="${escapeHtml(i.photoUrl)}" data-lightbox-title="${escapeHtml(i.title)}" data-lightbox-sub="Hazır Eşya Rafın" data-lightbox-note="" />` : `<i data-lucide="${categoryIcon(i.category)}" class="w-3.5 h-3.5 text-[#2f6f4e]"></i>`}
                   <span class="text-[12.5px] font-semibold truncate">${escapeHtml(i.title)}</span>
                 </div>
                 <button type="button" data-remove-shelf="${escapeHtml(i.id)}" class="text-[#7c8580] hover:text-[#b42318] p-1" aria-label="Sil">
@@ -2582,9 +2584,10 @@
                     <span class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Onay Bekliyor</span>
                   </div>
                   ${item.offerPhotoUrl ? `
-                    <a href="${escapeHtml(item.offerPhotoUrl)}" target="_blank" rel="noopener" class="block rounded-xl overflow-hidden border border-black/10 bg-[#ece8df]">
+                    <button type="button" class="block w-full rounded-xl overflow-hidden border border-black/10 bg-[#ece8df] cursor-zoom-in relative" data-lightbox-img="${escapeHtml(item.offerPhotoUrl)}" data-lightbox-title="${escapeHtml(item.title)}" data-lightbox-sub="${escapeHtml('Komşu: ' + (item.offerBy || 'Komşu'))}" data-lightbox-note="${escapeHtml(item.offerNote || '')}" data-lightbox-req-id="${escapeHtml(item.isMine ? item.id : '')}">
                       <img src="${escapeHtml(item.offerPhotoUrl)}" alt="Teklif edilen eşya" class="w-full max-h-56 object-cover" />
-                    </a>
+                      <span class="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-black/60 text-white text-[10.5px] font-semibold backdrop-blur-sm">Büyütmek için dokun</span>
+                    </button>
                   ` : ''}
                   ${item.offerNote ? `<div class="text-[12px] text-[#525b55]"><strong>Not:</strong> ${escapeHtml(item.offerNote)}</div>` : ''}
                 </div>
@@ -4363,6 +4366,113 @@
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
     }
+
+    function closeLightbox() {
+      const lb = document.getElementById('lightbox-root');
+      if (lb) lb.innerHTML = '';
+    }
+
+    function openLightbox({ img, title, sub, note, reqId }) {
+      if (!img) return;
+      const lb = document.getElementById('lightbox-root');
+      if (!lb) return;
+      const req = reqId ? state.requests.find(r => r.id === reqId) : null;
+      const canDecide = Boolean(req && req.status === 'pending_approval' && req.isMine);
+
+      lb.innerHTML = `
+        <div id="lb-backdrop" class="fixed inset-0 z-[9990] flex flex-col justify-between p-4 sm:p-6" style="background:rgba(17,23,20,0.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding-top:max(1.25rem,env(safe-area-inset-top));padding-bottom:max(1.25rem,env(safe-area-inset-bottom));">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-[18px] font-extrabold text-white leading-tight truncate">${escapeHtml(title || 'Eşya Fotoğrafı')}</div>
+              ${sub ? `<div class="text-[12.5px] text-white/70 mt-0.5 truncate">${escapeHtml(sub)}</div>` : ''}
+            </div>
+            <button id="lb-close-btn" type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-white flex-shrink-0" style="background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.16);" aria-label="Kapat">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </div>
+
+          <div class="flex-1 flex items-center justify-center my-4 min-h-0">
+            <img src="${escapeHtml(img)}" alt="${escapeHtml(title || 'Eşya fotoğrafı')}" class="max-h-full max-w-full rounded-[22px] object-contain shadow-2xl border border-white/10" />
+          </div>
+
+          <div class="space-y-2.5">
+            ${(note || canDecide) ? `
+              <div class="rounded-2xl p-3.5 space-y-3" style="background:rgba(30,40,35,0.82);border:1px solid rgba(255,255,255,0.14);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);">
+                ${note ? `<div class="text-[13px] text-white/95 leading-snug"><strong class="text-white">Not:</strong> ${escapeHtml(note)}</div>` : ''}
+                ${canDecide ? `
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <button id="lb-reject-btn" type="button" class="py-3 rounded-xl text-[13.5px] font-bold" style="background:rgba(255,255,255,0.09);border:1px solid rgba(255,255,255,0.16);color:#f3a39b;">Uygun Değil</button>
+                    <button id="lb-approve-btn" type="button" class="py-3 rounded-xl text-[13.5px] font-bold text-white" style="background:#2f6f4e;">Onayla &amp; Eşleş</button>
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
+            <div class="text-center text-[11.5px] text-white/55">Kapatmak için dışarı dokun</div>
+          </div>
+        </div>
+      `;
+
+      const backdrop = document.getElementById('lb-backdrop');
+      const closeBtn = document.getElementById('lb-close-btn');
+      if (closeBtn) closeBtn.addEventListener('click', closeLightbox);
+      if (backdrop) {
+        backdrop.addEventListener('click', (ev) => {
+          if (ev.target === backdrop) closeLightbox();
+        });
+      }
+      const approveBtn = document.getElementById('lb-approve-btn');
+      if (approveBtn && req) {
+        approveBtn.addEventListener('click', () => {
+          req.status = 'matched';
+          req.checkinEndsAt = Date.now() + 10 * 60 * 1000;
+          req.pin = generatePin();
+          req.sharedWithContact = false;
+          req.messages = normalizeMessages(req.messages);
+          req.messages.push({ sender: 'them', text: 'Fotoğraf uygun! ' + req.meetingPoint + ' (aydınlık alan) noktasında buluşabiliriz.' });
+          updateRequestDb(req);
+          saveState();
+          closeLightbox();
+          activeModal = null;
+          state.activeTab = 'loans';
+          render();
+          showToast('Fotoğraf onaylandı! Güvenlik kalkanı ve 10 dk check-in açıldı.');
+        });
+      }
+      const rejectBtn = document.getElementById('lb-reject-btn');
+      if (rejectBtn && req) {
+        rejectBtn.addEventListener('click', () => {
+          req.status = 'open';
+          req.offerPhotoUrl = null;
+          req.offerNote = '';
+          req.offerBy = null;
+          req.offerById = null;
+          updateRequestDb(req);
+          saveState();
+          closeLightbox();
+          activeModal = null;
+          render();
+          showToast('Teklif reddedildi, talep tekrar diğer komşulara açıldı.');
+        });
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const trigger = e.target.closest('[data-lightbox-img]');
+      if (!trigger) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openLightbox({
+        img: trigger.dataset.lightboxImg,
+        title: trigger.dataset.lightboxTitle,
+        sub: trigger.dataset.lightboxSub,
+        note: trigger.dataset.lightboxNote,
+        reqId: trigger.dataset.lightboxReqId || ''
+      });
+    }, true);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeLightbox();
+    });
   </script>
 </body>
 </html>
