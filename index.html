@@ -548,6 +548,10 @@
         ownerId: row.owner_id || null,
         groupCode: row.group_code || null,
         photoUrl: row.photo_url || null,
+        offerPhotoUrl: row.offer_photo_url || null,
+        offerNote: row.offer_note || '',
+        offerBy: row.offer_by || null,
+        offerById: row.offer_by_id || null,
         extendPending: Boolean(row.extend_pending),
         isMine: (currentUser && row.owner_id === currentUser.id) || myReqIds.includes(row.id)
       };
@@ -585,6 +589,10 @@
         shared_with_contact: Boolean(r.sharedWithContact),
         group_code: r.groupCode || null,
         photo_url: r.photoUrl || null,
+        offer_photo_url: r.offerPhotoUrl || null,
+        offer_note: r.offerNote || '',
+        offer_by: r.offerBy || null,
+        offer_by_id: r.offerById || null,
         extend_pending: Boolean(r.extendPending),
         owner_id: r.ownerId || (currentUser ? currentUser.id : null)
       };
@@ -1248,6 +1256,8 @@
 
     let pendingCreatePhoto = null;
     let pendingShelfPhoto = null;
+    let pendingOfferPhoto = null;
+    let pendingOfferNote = '';
 
     function compressImageFile(file, maxW = 720, quality = 0.72) {
       return new Promise((resolve, reject) => {
@@ -1754,7 +1764,7 @@
     }
 
     function getActiveLoans() {
-      return state.requests.filter(r => (r.status === 'matched' || r.status === 'borrowed') && !isBlocked(r.owner));
+      return state.requests.filter(r => (r.status === 'pending_approval' || r.status === 'matched' || r.status === 'borrowed') && !isBlocked(r.owner));
     }
 
     function updateNav() {
@@ -1781,6 +1791,7 @@
 
     function renderRequestCard(item) {
       const col = categoryColors(item.category);
+      const isPendingOffer = item.status === 'pending_approval';
       const isMatched = item.status === 'matched' || item.status === 'borrowed';
       const isDone = item.status === 'done';
       const nightLocked = state.nightModeActive && item.circle === 'mahalle' && item.status === 'open' && !item.isMine;
@@ -1791,6 +1802,12 @@
       let actionClass = 'btn-soft w-full py-2 text-[13px]';
       if (item.isMine && item.status === 'open') {
         actionLabel = 'Talebi Yönet';
+      } else if (isPendingOffer && item.isMine) {
+        actionLabel = 'Fotoğrafı İncele & Onayla';
+        actionClass = 'btn-primary w-full py-2 text-[13px]';
+      } else if (isPendingOffer) {
+        actionLabel = 'Fotoğraf Onayı Bekleniyor';
+        actionClass = 'w-full py-2 text-[13px] rounded-xl font-semibold bg-[#f6ede4] text-[#a8652e]';
       } else if (isMatched) {
         actionLabel = 'Teslim & Güvenlik Aktif';
         actionClass = 'w-full py-2 text-[13px] rounded-xl font-semibold bg-[#e6f0ea] text-[#2f6f4e]';
@@ -2065,6 +2082,39 @@
         <div class="space-y-3">
           ${active.length > 0
             ? active.map(item => {
+              if (item.status === 'pending_approval') {
+                return `
+                  <div class="card p-4 space-y-3 border border-[#a8652e]/25">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <h3 class="text-[16px] font-bold text-[#1c2520]">${escapeHtml(item.title)}</h3>
+                          <span class="px-2 py-0.5 rounded-md bg-[#f6ede4] text-[#a8652e] text-[10.5px] font-bold">Onay Bekliyor</span>
+                        </div>
+                        <p class="text-[12px] text-[#66706a] mt-0.5">${item.isMine ? escapeHtml((item.offerBy || 'Bir komşun') + ' eşya fotoğrafı gönderdi') : 'Fotoğrafın talep sahibine iletildi'}</p>
+                      </div>
+                    </div>
+                    ${item.offerPhotoUrl ? `
+                      <a href="${escapeHtml(item.offerPhotoUrl)}" target="_blank" rel="noopener" class="block rounded-2xl overflow-hidden border border-black/10 bg-[#ece8df]">
+                        <img src="${escapeHtml(item.offerPhotoUrl)}" alt="Teklif edilen eşya fotoğrafı" class="w-full max-h-56 object-cover" />
+                      </a>
+                    ` : ''}
+                    ${item.offerNote ? `<div class="bg-[#f7f5f0] rounded-xl px-3 py-2 text-[12px] text-[#1c2520]"><strong>Not:</strong> ${escapeHtml(item.offerNote)}</div>` : ''}
+                    ${item.isMine ? `
+                      <div class="grid grid-cols-2 gap-2 pt-1">
+                        <button type="button" data-reject-offer="${escapeHtml(item.id)}" class="btn-soft py-2.5 text-[12.5px] text-[#b42318]">Uygun Değil</button>
+                        <button type="button" data-approve-offer="${escapeHtml(item.id)}" class="btn-primary py-2.5 text-[12.5px]">Onayla & Eşleş</button>
+                      </div>
+                    ` : `
+                      <div class="flex items-center justify-between gap-2 pt-1">
+                        <span class="text-[11.5px] text-[#66706a]">Karşı taraf fotoğrafı onaylayınca teslim kodu açılır.</span>
+                        <button type="button" data-reject-offer="${escapeHtml(item.id)}" class="px-3 py-1.5 rounded-xl bg-[#ece8df] text-[#1c2520] text-[11.5px] font-semibold flex-shrink-0">Geri Çek</button>
+                      </div>
+                    `}
+                  </div>
+                `;
+              }
+
               const msgs = normalizeMessages(item.messages);
               const timerText = formatCountdown(item.checkinEndsAt);
               const isExpired = item.checkinEndsAt && Date.now() > item.checkinEndsAt;
@@ -2525,18 +2575,43 @@
                 </div>
               ` : ''}
 
+              ${item.status === 'pending_approval' ? `
+                <div class="mt-3 card p-3.5 border border-[#a8652e]/25 space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="text-[12.5px] font-bold text-[#a8652e]">${item.isMine ? escapeHtml((item.offerBy || 'Komşu') + ' · Eşya Fotoğrafı') : 'Gönderdiğin Eşya Fotoğrafı'}</div>
+                    <span class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Onay Bekliyor</span>
+                  </div>
+                  ${item.offerPhotoUrl ? `
+                    <a href="${escapeHtml(item.offerPhotoUrl)}" target="_blank" rel="noopener" class="block rounded-xl overflow-hidden border border-black/10 bg-[#ece8df]">
+                      <img src="${escapeHtml(item.offerPhotoUrl)}" alt="Teklif edilen eşya" class="w-full max-h-56 object-cover" />
+                    </a>
+                  ` : ''}
+                  ${item.offerNote ? `<div class="text-[12px] text-[#525b55]"><strong>Not:</strong> ${escapeHtml(item.offerNote)}</div>` : ''}
+                </div>
+              ` : ''}
+
               <div class="mt-4">
                 ${canAccept ? `
-                  <button type="button" data-accept-req="${escapeHtml(item.id)}" class="btn-primary w-full py-3.5 text-[15px]">
-                    Güvenli Buluşmayı Başlat · Bende Var
+                  <button type="button" data-open-offer="${escapeHtml(item.id)}" class="btn-primary w-full py-3.5 text-[15px]">
+                    Fotoğraf Ekle & Bende Var De
                   </button>
+                ` : (item.status === 'pending_approval' && item.isMine) ? `
+                  <div class="grid grid-cols-2 gap-2">
+                    <button type="button" data-reject-offer="${escapeHtml(item.id)}" class="btn-soft py-3 text-[13.5px] text-[#b42318]">Uygun Değil</button>
+                    <button type="button" data-approve-offer="${escapeHtml(item.id)}" class="btn-primary py-3 text-[13.5px]">Onayla & Eşleş</button>
+                  </div>
+                ` : (item.status === 'pending_approval' && !item.isMine) ? `
+                  <div class="space-y-2">
+                    <div class="text-center text-[12.5px] font-semibold text-[#a8652e] bg-[#f6ede4] rounded-xl py-2.5">Fotoğrafın karşı tarafın onayını bekliyor.</div>
+                    <button type="button" data-reject-offer="${escapeHtml(item.id)}" class="btn-soft w-full py-2.5 text-[13px]">Teklifi Geri Çek</button>
+                  </div>
                 ` : nightLocked ? `
                   <button type="button" disabled class="btn-soft w-full py-3 text-[13.5px]">
                     Gece 22:00–08:00 arası açık eşleşme kapalı
                   </button>
                 ` : tierLocked ? `
                   <button type="button" disabled class="btn-soft w-full py-3 text-[13px]">
-                    Değerli eşya için Seviye 2 (3 sorunsuz teslim) gerekli
+                    Değerli eşya için Seviye 2 (6 sorunsuz teslim) gerekli
                   </button>
                 ` : canComplete ? `
                   <button type="button" data-open-thanks="${escapeHtml(item.id)}" class="btn-primary w-full py-3.5 text-[15px]">
@@ -2549,6 +2624,59 @@
                 ` : `
                   <div class="text-center text-[13px] font-semibold text-[#66706a] py-2">Bu ödünç tamamlandı.</div>
                 `}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (activeModal.type === 'offer') {
+        const item = state.requests.find(r => r.id === activeModal.id);
+        if (!item) { activeModal = null; root.innerHTML = ''; return; }
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h2 class="text-[17px] font-bold">Eşyanın Fotoğrafını Gönder</h2>
+                  <p class="text-[12px] text-[#66706a] mt-0.5">${escapeHtml(item.title)} için uyumlu mu diye karşı taraf kontrol etsin.</p>
+                </div>
+                <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <div class="space-y-3">
+                <div class="card p-3.5">
+                  <label class="text-[12px] font-bold text-[#1c2520] block mb-2">Eşya Fotoğrafı <span class="text-[#c25b3f]">*</span></label>
+                  ${pendingOfferPhoto ? `
+                    <div class="space-y-2">
+                      <img src="${escapeHtml(pendingOfferPhoto)}" alt="Seçilen eşya fotoğrafı" class="w-full max-h-56 object-cover rounded-xl border border-black/10" />
+                      <div class="flex items-center justify-between gap-2">
+                        <label class="btn-soft px-3 py-1.5 text-[12px] cursor-pointer">
+                          Değiştir
+                          <input id="offer-photo-input" type="file" accept="image/*" class="hidden" />
+                        </label>
+                        <button id="offer-photo-clear" type="button" class="px-3 py-1.5 rounded-xl bg-[#fef3f2] text-[#b42318] text-[12px] font-semibold">Kaldır</button>
+                      </div>
+                    </div>
+                  ` : `
+                    <label class="flex flex-col items-center justify-center gap-1.5 border-2 border-dashed border-black/15 rounded-2xl py-7 px-4 text-center cursor-pointer bg-[#f7f5f0]">
+                      <i data-lucide="camera" class="w-6 h-6 text-[#2f6f4e]"></i>
+                      <span class="text-[13px] font-bold text-[#1c2520]">Fotoğraf Çek veya Galeriden Seç</span>
+                      <span class="text-[11px] text-[#66706a]">Vida, uç, boyut veya model net görünsün</span>
+                      <input id="offer-photo-input" type="file" accept="image/*" class="hidden" />
+                    </label>
+                  `}
+                </div>
+
+                <div>
+                  <label for="offer-note-input" class="text-[12px] font-bold text-[#1c2520] block mb-1">Kısa Not (İsteğe bağlı)</label>
+                  <textarea id="offer-note-input" rows="2" maxlength="140" placeholder="Örn: Yıldız uçlu, şarjı dolu, temiz durumda..." class="w-full bg-[#f7f5f0] border border-black/10 rounded-xl px-3 py-2 text-[13px] focus:outline-none focus:border-[#2f6f4e]">${escapeHtml(pendingOfferNote)}</textarea>
+                </div>
+
+                <button id="submit-offer-btn" type="button" class="btn-primary w-full py-3.5 text-[14.5px]">
+                  Fotoğrafı Gönder & Bende Var De
+                </button>
               </div>
             </div>
           </div>
@@ -3096,22 +3224,123 @@
         });
       }
 
-      root.querySelectorAll('[data-accept-req]').forEach(btn => {
+      function approveOfferItem(item) {
+        if (!item) return;
+        item.status = 'matched';
+        item.checkinEndsAt = Date.now() + 10 * 60 * 1000;
+        item.pin = generatePin();
+        item.sharedWithContact = false;
+        item.messages = normalizeMessages(item.messages);
+        item.messages.push({ sender: 'them', text: 'Fotoğraf uygun! ' + item.meetingPoint + ' (aydınlık alan) noktasında buluşabiliriz.' });
+        updateRequestDb(item);
+        saveState();
+        activeModal = null;
+        state.activeTab = 'loans';
+        render();
+        showToast('Fotoğraf onaylandı! Güvenlik kalkanı ve 10 dk check-in açıldı.');
+      }
+
+      function rejectOfferItem(item) {
+        if (!item) return;
+        const wasOwner = item.isMine;
+        item.status = 'open';
+        item.offerPhotoUrl = null;
+        item.offerNote = '';
+        item.offerBy = null;
+        item.offerById = null;
+        updateRequestDb(item);
+        saveState();
+        activeModal = null;
+        render();
+        showToast(wasOwner ? 'Teklif reddedildi, talep tekrar diğer komşulara açıldı.' : 'Teklifin geri çekildi.');
+      }
+
+      root.querySelectorAll('[data-open-offer]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const item = state.requests.find(r => r.id === btn.dataset.acceptReq);
+          pendingOfferPhoto = null;
+          pendingOfferNote = '';
+          activeModal = { type: 'offer', id: btn.dataset.openOffer };
+          renderModal();
+        });
+      });
+
+      root.querySelectorAll('[data-approve-offer]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          approveOfferItem(state.requests.find(r => r.id === btn.dataset.approveOffer));
+        });
+      });
+
+      root.querySelectorAll('[data-reject-offer]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          rejectOfferItem(state.requests.find(r => r.id === btn.dataset.rejectOffer));
+        });
+      });
+
+      const offerPhotoInput = document.getElementById('offer-photo-input');
+      if (offerPhotoInput) {
+        offerPhotoInput.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try {
+            showToast('Fotoğraf hazırlanıyor...');
+            pendingOfferPhoto = await uploadItemPhoto(file, 'offer');
+            renderModal();
+            showToast('Fotoğraf eklendi');
+          } catch (err) {
+            showToast('Fotoğraf eklenemedi, tekrar dene.');
+          }
+        });
+      }
+
+      const offerPhotoClear = document.getElementById('offer-photo-clear');
+      if (offerPhotoClear) {
+        offerPhotoClear.addEventListener('click', () => {
+          pendingOfferPhoto = null;
+          renderModal();
+        });
+      }
+
+      const offerNoteInput = document.getElementById('offer-note-input');
+      if (offerNoteInput) {
+        offerNoteInput.addEventListener('input', () => {
+          pendingOfferNote = offerNoteInput.value;
+        });
+      }
+
+      const submitOfferBtn = document.getElementById('submit-offer-btn');
+      if (submitOfferBtn) {
+        submitOfferBtn.addEventListener('click', () => {
+          if (!activeModal || activeModal.type !== 'offer') return;
+          const item = state.requests.find(r => r.id === activeModal.id);
           if (!item) return;
-          item.status = 'matched';
-          item.checkinEndsAt = Date.now() + 10 * 60 * 1000;
-          item.pin = generatePin();
-          item.sharedWithContact = false;
-          item.messages = normalizeMessages(item.messages);
-          item.messages.push({ sender: 'them', text: 'Harika! ' + item.meetingPoint + ' (aydınlık alan) noktasında bekliyorum.' });
-          upsertRequestDb(item);
+          if (!pendingOfferPhoto) {
+            showToast('Önce elindeki eşyanın fotoğrafını eklemelisin.');
+            return;
+          }
+          const noteEl = document.getElementById('offer-note-input');
+          const note = noteEl ? noteEl.value.trim() : '';
+          item.status = 'pending_approval';
+          item.offerPhotoUrl = pendingOfferPhoto;
+          item.offerNote = note;
+          item.offerBy = state.profile.name || 'Komşu';
+          item.offerById = currentUser ? currentUser.id : null;
+          updateRequestDb(item);
           saveState();
+          pendingOfferPhoto = null;
+          pendingOfferNote = '';
           activeModal = null;
           state.activeTab = 'loans';
           render();
-          showToast('Güvenlik kalkanı ve 10 dk check-in açıldı');
+          showToast('Fotoğraf gönderildi! Karşı tarafın onayı bekleniyor.');
+        });
+      }
+
+      root.querySelectorAll('[data-accept-req]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          pendingOfferPhoto = null;
+          pendingOfferNote = '';
+          activeModal = { type: 'offer', id: btn.dataset.acceptReq };
+          renderModal();
         });
       });
 
@@ -3834,6 +4063,43 @@
           saveState();
           render();
           showToast('Uzatma isteği karşı tarafa gönderildi');
+        });
+      });
+
+      content.querySelectorAll('[data-approve-offer]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.requests.find(r => r.id === btn.dataset.approveOffer);
+          if (!item) return;
+          item.status = 'matched';
+          item.checkinEndsAt = Date.now() + 10 * 60 * 1000;
+          item.pin = generatePin();
+          item.sharedWithContact = false;
+          item.messages = normalizeMessages(item.messages);
+          item.messages.push({ sender: 'them', text: 'Fotoğraf uygun! ' + item.meetingPoint + ' (aydınlık alan) noktasında buluşabiliriz.' });
+          updateRequestDb(item);
+          saveState();
+          activeModal = null;
+          state.activeTab = 'loans';
+          render();
+          showToast('Fotoğraf onaylandı! Güvenlik kalkanı ve 10 dk check-in açıldı.');
+        });
+      });
+
+      content.querySelectorAll('[data-reject-offer]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.requests.find(r => r.id === btn.dataset.rejectOffer);
+          if (!item) return;
+          const wasOwner = item.isMine;
+          item.status = 'open';
+          item.offerPhotoUrl = null;
+          item.offerNote = '';
+          item.offerBy = null;
+          item.offerById = null;
+          updateRequestDb(item);
+          saveState();
+          activeModal = null;
+          render();
+          showToast(wasOwner ? 'Teklif reddedildi, talep tekrar diğer komşulara açıldı.' : 'Teklifin geri çekildi.');
         });
       });
 
