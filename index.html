@@ -1137,6 +1137,9 @@
                 if (isBrandNew && !incoming.isMine) {
                   showToast('Yeni talep: ' + incoming.title);
                   pushBrowserNotif('Var mı? · Yeni talep', incoming.title);
+                } else if (incoming.isMine && prevStatus === 'open' && incoming.status === 'pending_approval') {
+                  showToast('Yeni fotoğraf teklifi: ' + incoming.title + ' — Ödünçler ekranından incele!');
+                  pushBrowserNotif('Fotoğraf teklifi geldi', incoming.title + ' için eşya fotoğrafı gönderildi.');
                 } else if (incoming.isMine && prevStatus === 'open' && incoming.status === 'matched') {
                   showToast('Eşleşme sağlandı: ' + incoming.title + ' — Ödünçler ekranına bak!');
                   pushBrowserNotif('Eşleşme sağlandı', incoming.title + ' için buluşma açıldı.');
@@ -1865,7 +1868,7 @@
         if (r.circle !== state.activeCircle) return false;
         if (myActiveCode && r.groupCode && r.groupCode !== myActiveCode && !r.isMine) return false;
         if (state.onlyTrusted && !r.isMine && Number(r.ownerScore || 0) <= 0) return false;
-        if (state.activeCircle === 'mahalle' && getRequestDistanceMeters(r) > state.radius) return false;
+        if (!r.isMine && state.activeCircle === 'mahalle' && getRequestDistanceMeters(r) > state.radius) return false;
         if (state.selectedCategory !== 'Tümü' && r.category !== state.selectedCategory) return false;
         return true;
       });
