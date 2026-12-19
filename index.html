@@ -1365,6 +1365,26 @@
       return null;
     }
 
+    function getStrikeCount() {
+      let count = Number((state.profile && state.profile.strikes) || 0);
+      try {
+        (state.requests || []).forEach(r => {
+          if (r && r.isMine && Array.isArray(r.messages)) {
+            count += r.messages.filter(m => m && m.sender === 'system' && m.isDisputeStrike).length;
+          }
+        });
+      } catch (e) {}
+      return count;
+    }
+
+    function getAccountStanding() {
+      const s = getStrikeCount();
+      if (s >= 3) return { level: 'suspended', strikes: s, label: 'Hesap Askıda', canAct: false, canHighValue: false };
+      if (s === 2) return { level: 'restricted', strikes: s, label: 'Kısıtlı (2. Uyarı)', canAct: true, canHighValue: false };
+      if (s === 1) return { level: 'warned', strikes: s, label: '1. Uyarı', canAct: true, canHighValue: true };
+      return { level: 'good', strikes: 0, label: 'Temiz', canAct: true, canHighValue: true };
+    }
+
     function getRequestDistanceMeters(item) {
       if (userLocation && item && item.meetingLat != null && item.meetingLng != null) {
         const c = getDisplayCoords(item);
@@ -2057,7 +2077,20 @@
           </div>
         ` : ''}
 
-        <button id="open-create-btn" type="button" class="btn-primary w-full py-3.5 text-[15px] flex items-center justify-center gap-2 shadow-sm" ${state.nightModeActive && state.activeCircle === 'mahalle' ? 'disabled' : ''}>
+        ${(() => {
+          const st = getAccountStanding();
+          if (st.level === 'suspended') {
+            return `<div class="rounded-2xl p-3.5 mb-3 bg-[#fef3f2] border border-[#b42318]/25 text-[#b42318] text-[12px] leading-snug"><div class="font-bold">Hesabın Askıya Alındı (${st.strikes} ihlal)</div><div class="mt-0.5 text-[#7a271a]">Tekrarlayan iade fotoğrafı uyuşmazlığı nedeniyle yeni talep açma ve teklif verme kapatıldı. İtiraz için destekle iletişime geçebilirsin.</div></div>`;
+          }
+          if (st.level === 'restricted') {
+            return `<div class="rounded-2xl p-3 mb-3 bg-[#f6ede4] border border-[#a8652e]/25 text-[#a8652e] text-[11.5px] font-semibold">2. Uyarı: Tekrarlayan iade uyuşmazlığı nedeniyle değerli eşya erişimin geçici olarak kapatıldı. 3. ihlalde hesap askıya alınır.</div>`;
+          }
+          if (st.level === 'warned') {
+            return `<div class="rounded-2xl p-2.5 mb-3 bg-[#f6ede4] border border-[#a8652e]/20 text-[#a8652e] text-[11.5px] font-semibold">1. Uyarı: Son iade fotoğrafında uyuşmazlık bildirildi. Lütfen eşyaları sağlam ve net fotoğrafla teslim et.</div>`;
+          }
+          return '';
+        })()}
+        <button id="open-create-btn" type="button" class="btn-primary w-full py-3.5 text-[15px] flex items-center justify-center gap-2 shadow-sm" ${(state.nightModeActive && state.activeCircle === 'mahalle') || !getAccountStanding().canAct ? 'disabled' : ''}>
           <i data-lucide="plus" class="w-4 h-4"></i>
           <span>Eşya Sor</span>
         </button>
@@ -2353,12 +2386,25 @@
                   ${item.status === 'borrowed' ? `
                     <div class="rounded-xl p-2.5 border ${returnProof ? 'bg-[#e6f0ea]/70 border-[#2f6f4e]/20' : 'bg-[#fef3f2] border-[#b42318]/20'}">
                       ${returnProof ? `
-                        <div class="flex items-center gap-2.5">
-                          <img src="${escapeHtml(returnProof.msg.photoUrl)}" alt="İade fotoğrafı" class="w-12 h-12 rounded-xl object-cover border border-black/10 flex-shrink-0 cursor-zoom-in" data-lightbox-kind="chat" data-lightbox-id="${escapeHtml(item.id)}" data-lightbox-msg-idx="${returnProof.index}" />
-                          <div class="min-w-0 flex-1">
-                            <div class="text-[12px] font-bold text-[#2f6f4e]">İade Fotoğrafı Yüklendi</div>
-                            <div class="text-[11px] text-[#525b55]">Büyütmek için fotoğrafa dokun${item.isMine ? ' · Kodu artık söyleyebilirsin' : ' · Kapatmak için kodu gir'}</div>
+                        <div class="space-y-2">
+                          <div class="text-[11.5px] font-bold text-[#2f6f4e]">${item.offerPhotoUrl ? 'Yan Yana Karşılaştır (Veriş ↔ İade)' : 'İade Fotoğrafı Yüklendi'}</div>
+                          <div class="grid ${item.offerPhotoUrl ? 'grid-cols-2' : 'grid-cols-1'} gap-2">
+                            ${item.offerPhotoUrl ? `
+                              <div class="text-center">
+                                <img src="${escapeHtml(item.offerPhotoUrl)}" alt="Veriş öncesi fotoğraf" class="w-full h-24 rounded-xl object-cover border border-black/10 cursor-zoom-in" data-lightbox-kind="offer" data-lightbox-id="${escapeHtml(item.id)}" />
+                                <div class="text-[10.5px] font-semibold text-[#525b55] mt-1">Veriş Öncesi</div>
+                              </div>
+                            ` : ''}
+                            <div class="text-center">
+                              <img src="${escapeHtml(returnProof.msg.photoUrl)}" alt="İade fotoğrafı" class="w-full h-24 rounded-xl object-cover border border-black/10 cursor-zoom-in" data-lightbox-kind="chat" data-lightbox-id="${escapeHtml(item.id)}" data-lightbox-msg-idx="${returnProof.index}" />
+                              <div class="text-[10.5px] font-semibold text-[#2f6f4e] mt-1">İade Fotoğrafı</div>
+                            </div>
                           </div>
+                          ${!item.isMine ? `
+                            <button type="button" data-dispute-return="${escapeHtml(item.id)}" class="w-full py-1.5 rounded-xl bg-[#fef3f2] border border-[#b42318]/20 text-[#b42318] text-[11.5px] font-bold">Uyuşmuyor / Hasar Var · Tekrar Fotoğraf İste</button>
+                          ` : `
+                            <div class="text-[11px] text-[#525b55]">Büyütmek için fotoğraflara dokun · İade kodunu artık söyleyebilirsin.</div>
+                          `}
                         </div>
                       ` : (item.isMine ? `
                         <div class="flex items-center justify-between gap-2">
@@ -3484,6 +3530,16 @@
 
       root.querySelectorAll('[data-open-offer]').forEach(btn => {
         btn.addEventListener('click', () => {
+          const st = getAccountStanding();
+          if (!st.canAct) {
+            showToast('Hesabın askıya alındığı için teklif veremezsin.');
+            return;
+          }
+          const targetItem = state.requests.find(r => r.id === btn.dataset.openOffer);
+          if (targetItem && targetItem.highValue && !st.canHighValue) {
+            showToast('2. uyarı nedeniyle değerli eşyalara erişimin geçici olarak kapalı.');
+            return;
+          }
           pendingOfferPhoto = null;
           pendingOfferNote = '';
           activeModal = { type: 'offer', id: btn.dataset.openOffer };
@@ -4135,6 +4191,33 @@
         btn.addEventListener('click', () => {
           activeModal = { type: 'report', id: btn.dataset.openReport, reason: REPORT_REASONS[0] };
           renderModal();
+        });
+      });
+
+      content.querySelectorAll('[data-dispute-return]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.requests.find(r => r.id === btn.dataset.disputeReturn);
+          if (!item) return;
+          const ok = window.confirm('İade fotoğrafını uyuşmuyor veya hasarlı olarak işaretlemek istiyor musun?\n\nİade kodu tekrar kilitlenecek ve karşı taraftan yeni net fotoğraf istenecek (ihlal kaydı eklenir).');
+          if (!ok) return;
+          item.messages = normalizeMessages(item.messages);
+          // Mark previous proof as rejected (kept in chat as evidence!)
+          for (let i = item.messages.length - 1; i >= 0; i--) {
+            if (item.messages[i] && item.messages[i].isReturnProof) {
+              item.messages[i].isReturnProof = false;
+              item.messages[i].rejectedProof = true;
+              break;
+            }
+          }
+          item.messages.push({
+            sender: 'system',
+            text: 'Eşya sahibi iade fotoğrafını uyuşmuyor/hasarlı buldu. Lütfen eşyanın net bir fotoğrafını tekrar gönder. (İhlal uyarısı kaydedildi)',
+            isDisputeStrike: true
+          });
+          updateRequestDb(item);
+          saveState();
+          render();
+          showToast('Uyuşmazlık kaydedildi! İade kodu kilitlendi ve yeni fotoğraf istendi.');
         });
       });
 
