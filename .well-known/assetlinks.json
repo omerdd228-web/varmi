@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.omerdd228_web.twa",
+        "sha256_cert_fingerprints": ["C9:B6:AA:F2:5D:93:9D:CE:E1:E0:12:03:18:1E:F9:6D:E2:1A:15:FC:7F:8B:4B:B3:F4:64:A0:43:C6:86:32:11"]
+      }
+    }]
