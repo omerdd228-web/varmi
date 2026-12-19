@@ -2324,6 +2324,16 @@
                     </button>
                   </div>
 
+                  ${item.offerPhotoUrl ? `
+                    <div class="rounded-xl p-2 bg-[#f7f5f0] border border-black/5 flex items-center gap-2.5">
+                      <img src="${escapeHtml(item.offerPhotoUrl)}" alt="Veriş öncesi fotoğraf" class="w-11 h-11 rounded-lg object-cover border border-black/10 flex-shrink-0 cursor-zoom-in" data-lightbox-kind="offer" data-lightbox-id="${escapeHtml(item.id)}" />
+                      <div class="min-w-0 flex-1">
+                        <div class="text-[11.5px] font-bold text-[#1c2520]">Veriş Öncesi Fotoğrafı</div>
+                        <div class="text-[10.5px] text-[#66706a] truncate">${item.offerNote ? escapeHtml(item.offerNote) : 'İade ederken karşılaştırmak için dokun'}</div>
+                      </div>
+                    </div>
+                  ` : ''}
+
                   <!-- Always-Visible Slim Safety Bar -->
                   <div class="rounded-2xl p-2 ${isExpired ? 'bg-[#fef3f2] border border-[#b42318]/25' : 'bg-[#1c2520] text-white'}">
                     <div class="flex items-center justify-between px-1 mb-1.5">
@@ -2887,8 +2897,8 @@
                   <textarea id="offer-note-input" rows="2" maxlength="140" placeholder="Örn: Yıldız uçlu, şarjı dolu, temiz durumda..." class="w-full bg-[#f7f5f0] border border-black/10 rounded-xl px-3 py-2 text-[13px] focus:outline-none focus:border-[#2f6f4e]">${escapeHtml(pendingOfferNote)}</textarea>
                 </div>
 
-                <button id="submit-offer-btn" type="button" class="btn-primary w-full py-3.5 text-[14.5px]">
-                  Fotoğrafı Gönder & Bende Var De
+                <button id="submit-offer-btn" type="button" class="btn-primary w-full py-3.5 text-[14.5px] ${!pendingOfferPhoto ? 'opacity-60' : ''}">
+                  ${pendingOfferPhoto ? 'Fotoğrafı Gönder & Bende Var De' : 'Önce Fotoğraf Seç (Zorunlu)'}
                 </button>
               </div>
             </div>
@@ -3439,6 +3449,10 @@
 
       function approveOfferItem(item) {
         if (!item) return;
+        if (!item.offerPhotoUrl) {
+          showToast('Önce karşı tarafın eşya fotoğrafı göndermesi gerekli.');
+          return;
+        }
         item.status = 'matched';
         item.checkinEndsAt = Date.now() + 10 * 60 * 1000;
         item.pin = generatePin();
