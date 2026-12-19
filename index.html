@@ -1727,6 +1727,95 @@
       return set;
     }
 
+    function getFavorites() {
+      if (!Array.isArray(state.favorites)) state.favorites = [];
+      return state.favorites;
+    }
+
+    function isFavoriteTitle(title) {
+      const key = String(title || '').trim().toLowerCase();
+      if (!key) return false;
+      return getFavorites().some(f => String(f.title || '').trim().toLowerCase() === key);
+    }
+
+    function toggleFavoriteItem(title, category) {
+      const t = String(title || '').trim();
+      if (!t) return;
+      const key = t.toLowerCase();
+      const favs = getFavorites();
+      const idx = favs.findIndex(f => String(f.title || '').trim().toLowerCase() === key);
+      if (idx >= 0) {
+        favs.splice(idx, 1);
+        showToast('Favorilerden çıkarıldı');
+      } else {
+        favs.unshift({ title: t, category: category || 'Diğer' });
+        if (favs.length > 20) favs.length = 20;
+        showToast('Favorilere eklendi');
+      }
+      saveState();
+      render();
+    }
+
+    function openQuickAsk(title, category) {
+      activeModal = { type: 'create', presetTitle: title || '', presetCategory: category || 'Alet' };
+      renderModal();
+      const tInput = document.getElementById('new-title');
+      const cInput = document.getElementById('new-cat');
+      if (tInput && title) tInput.value = title;
+      if (cInput && category) cInput.value = category;
+    }
+
+    let homeMapInstance = null;
+    function initHomeMap(items) {
+      const el = document.getElementById('home-leaflet-map');
+      if (!el || typeof L === 'undefined') return;
+      if (homeMapInstance) {
+        try { homeMapInstance.remove(); } catch (e) {}
+        homeMapInstance = null;
+      }
+      const centerLat = (userLocation && typeof userLocation.lat === 'number')
+        ? userLocation.lat
+        : (items[0] ? Number(items[0].meetingLat || 41.0428) : 41.0428);
+      const centerLng = (userLocation && typeof userLocation.lng === 'number')
+        ? userLocation.lng
+        : (items[0] ? Number(items[0].meetingLng || 29.0094) : 29.0094);
+
+      homeMapInstance = L.map(el, { zoomControl: true, attributionControl: false }).setView([centerLat, centerLng], 15);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(homeMapInstance);
+
+      const bounds = [];
+      if (userLocation && typeof userLocation.lat === 'number') {
+        L.circleMarker([userLocation.lat, userLocation.lng], {
+          radius: 7, fillColor: '#2563eb', color: '#fff', weight: 2, fillOpacity: 0.95
+        }).addTo(homeMapInstance).bindPopup('<strong>Senin konumun</strong>');
+        bounds.push([userLocation.lat, userLocation.lng]);
+      }
+
+      items.forEach(item => {
+        const lat = Number(item.meetingLat);
+        const lng = Number(item.meetingLng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        const col = categoryColors(item.category);
+        const marker = L.circleMarker([lat, lng], {
+          radius: 9, fillColor: col.fg || '#2f6f4e', color: '#fff', weight: 2.5, fillOpacity: 0.95
+        }).addTo(homeMapInstance);
+        const popupHtml = `
+          <div style="min-width:140px;font-family:inherit;">
+            <div style="font-weight:700;font-size:13px;color:#1c2520;">${escapeHtml(item.title)}</div>
+            <div style="font-size:11.5px;color:#66706a;margin:2px 0 6px;">${escapeHtml(fuzzyDistance(getRequestDistanceMeters(item)))} · ${escapeHtml(item.meetingPoint)}</div>
+            <button type="button" data-map-open-detail="${escapeHtml(item.id)}" style="width:100%;padding:5px 8px;border-radius:8px;background:#2f6f4e;color:#fff;font-size:11.5px;font-weight:700;border:none;cursor:pointer;">İncele</button>
+          </div>
+        `;
+        marker.bindPopup(popupHtml);
+        bounds.push([lat, lng]);
+      });
+
+      if (bounds.length >= 2) {
+        try { homeMapInstance.fitBounds(bounds, { padding: [32, 32], maxZoom: 16 }); } catch (e) {}
+      }
+      setTimeout(() => { try { homeMapInstance && homeMapInstance.invalidateSize(); } catch (e) {} }, 180);
+    }
+
     function isBlocked(owner) {
       return (state.blockedOwners || []).includes(owner);
     }
@@ -1828,6 +1917,9 @@
                 <h3 class="text-[16px] font-bold tracking-tight text-[#1c2520] leading-snug">${escapeHtml(item.title)}</h3>
                 ${item.verified ? `<span title="Kimlik doğrulanmış" class="inline-flex items-center text-[#2f6f4e]"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i></span>` : ''}
                 ${item.highValue ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Değerli Eşya</span>` : ''}${item.isMine ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Senin</span>` : ''}
+                <button type="button" data-toggle-fav-title="${escapeHtml(item.title)}" data-toggle-fav-cat="${escapeHtml(item.category)}" class="ml-auto w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${isFavoriteTitle(item.title) ? 'bg-[#fef3f2] text-[#c25b3f]' : 'bg-[#f7f5f0] text-[#7c8580]'}" title="Favorilere ekle/çıkar" aria-label="Favori">
+                  <i data-lucide="heart" class="w-3.5 h-3.5 ${isFavoriteTitle(item.title) ? 'fill-current' : ''}"></i>
+                </button>
               </div>
               <div class="flex items-center gap-1.5 mt-1 text-[12.5px] text-[#66706a] flex-wrap">
                 <span>${fuzzyDistance(getRequestDistanceMeters(item))}</span>
@@ -1954,27 +2046,57 @@
           }).join('')}
         </div>
 
-        <div class="flex items-center gap-1.5 mb-3 text-[11px] font-semibold">
-          <button type="button" data-sort="newest" class="px-2.5 py-1 rounded-full transition ${state.sortBy !== 'nearest' ? 'bg-[#e6f0ea] text-[#2f6f4e]' : 'bg-white text-[#66706a] border border-black/5'}">En Yeni</button>
-          <button type="button" data-sort="nearest" class="px-2.5 py-1 rounded-full transition ${state.sortBy === 'nearest' ? 'bg-[#e6f0ea] text-[#2f6f4e]' : 'bg-white text-[#66706a] border border-black/5'}">En Yakın</button>
-          <button id="toggle-trusted-btn" type="button" class="px-2.5 py-1 rounded-full transition ${state.onlyTrusted ? 'bg-[#1d392d] text-white' : 'bg-white text-[#66706a] border border-black/5'}">Sv.2+ Onaylı</button>
+        ${getFavorites().length > 0 ? `
+          <div class="mb-2.5">
+            <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#66706a] mb-1.5">Favorilerin · Tekrar Sor</div>
+            <div class="chip-scroll">
+              ${getFavorites().slice(0, 8).map(f => `
+                <button type="button" data-quick-ask-title="${escapeHtml(f.title)}" data-quick-ask-cat="${escapeHtml(f.category || 'Diğer')}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#fef3f2] border border-[#c25b3f]/15 text-[#1c2520] text-[11.5px] font-semibold flex-shrink-0">
+                  <i data-lucide="heart" class="w-3 h-3 text-[#c25b3f] fill-current"></i>
+                  <span>${escapeHtml(f.title)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        <div class="flex items-center justify-between gap-2 mb-3 text-[11px] font-semibold">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" data-sort="newest" class="px-2.5 py-1 rounded-full transition ${state.sortBy !== 'nearest' ? 'bg-[#e6f0ea] text-[#2f6f4e]' : 'bg-white text-[#66706a] border border-black/5'}">En Yeni</button>
+            <button type="button" data-sort="nearest" class="px-2.5 py-1 rounded-full transition ${state.sortBy === 'nearest' ? 'bg-[#e6f0ea] text-[#2f6f4e]' : 'bg-white text-[#66706a] border border-black/5'}">En Yakın</button>
+            <button id="toggle-trusted-btn" type="button" class="px-2.5 py-1 rounded-full transition ${state.onlyTrusted ? 'bg-[#1d392d] text-white' : 'bg-white text-[#66706a] border border-black/5'}">Sv.2+ Onaylı</button>
+          </div>
+          <div class="inline-flex p-0.5 rounded-full bg-[#ece8df] flex-shrink-0">
+            <button type="button" data-home-view="list" class="px-2.5 py-1 rounded-full transition ${state.homeView !== 'map' ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">Liste</button>
+            <button type="button" data-home-view="map" class="px-2.5 py-1 rounded-full transition ${state.homeView === 'map' ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">Harita</button>
+          </div>
         </div>
 
-        <div class="space-y-3 mt-1">
-          ${filtered.length > 0
-            ? filtered.map(renderRequestCard).join('')
-            : `
-              <div class="card p-6 text-center mt-4">
-                <div class="w-11 h-11 rounded-2xl bg-[#ece8df] text-[#66706a] flex items-center justify-center mx-auto mb-3">
-                  <i data-lucide="radar" class="w-5 h-5"></i>
+        ${state.homeView === 'map' ? `
+          <div class="card overflow-hidden border border-black/10 mt-1">
+            <div id="home-leaflet-map" style="height:360px;width:100%;"></div>
+            <div class="px-3 py-2 bg-white text-[11.5px] text-[#66706a] flex items-center justify-between">
+              <span>${filtered.length} açık talep gösteriliyor</span>
+              <span class="font-semibold text-[#2f6f4e]">Pinlere dokunup incele</span>
+            </div>
+          </div>
+        ` : `
+          <div class="space-y-3 mt-1">
+            ${filtered.length > 0
+              ? filtered.map(renderRequestCard).join('')
+              : `
+                <div class="card p-6 text-center mt-4">
+                  <div class="w-11 h-11 rounded-2xl bg-[#ece8df] text-[#66706a] flex items-center justify-center mx-auto mb-3">
+                    <i data-lucide="radar" class="w-5 h-5"></i>
+                  </div>
+                  <p class="text-[14px] font-semibold text-[#1c2520]">Bu çevrede açık talep yok</p>
+                  <p class="text-[12.5px] text-[#66706a] mt-1">Filtreyi değiştir veya ilk eşya sorusunu sen aç.</p>
+                  ${state.activeCircle === 'mahalle' ? `<button id="expand-radius-btn" type="button" class="btn-soft mt-3.5 px-4 py-2 text-[12.5px]">500 m'ye genişlet</button>` : ''}
                 </div>
-                <p class="text-[14px] font-semibold text-[#1c2520]">Bu çevrede açık talep yok</p>
-                <p class="text-[12.5px] text-[#66706a] mt-1">Filtreyi değiştir veya ilk eşya sorusunu sen aç.</p>
-                ${state.activeCircle === 'mahalle' ? `<button id="expand-radius-btn" type="button" class="btn-soft mt-3.5 px-4 py-2 text-[12.5px]">500 m'ye genişlet</button>` : ''}
-              </div>
-            `
-          }
-        </div>
+              `
+            }
+          </div>
+        `}
 
         <p class="text-center text-[11px] text-[#7c8580] mt-5">
           ${escapeHtml(circleObj.desc)} · ${dbStatus === 'live' ? '<span style="color:#2f6f4e;font-weight:600;">● Canlı veritabanı</span>' : dbStatus === 'connecting' ? 'Bağlanıyor...' : 'Yerel mod'}
@@ -2052,7 +2174,12 @@
                   </div>
                   ${si.isMine
                     ? `<span class="text-[11px] font-semibold px-2 py-1 rounded-lg bg-[#ece8df] text-[#66706a] flex-shrink-0">Sende</span>`
-                    : `<button type="button" data-ask-shelf="${escapeHtml(si.title)}" data-ask-cat="${escapeHtml(si.category)}" class="btn-primary px-3 py-1.5 text-[11.5px] flex-shrink-0">Ödünç Sor</button>`
+                    : `<div class="flex items-center gap-1.5 flex-shrink-0">
+                        <button type="button" data-toggle-fav-title="${escapeHtml(si.title)}" data-toggle-fav-cat="${escapeHtml(si.category)}" class="w-8 h-8 rounded-full flex items-center justify-center ${isFavoriteTitle(si.title) ? 'bg-[#fef3f2] text-[#c25b3f]' : 'bg-[#f7f5f0] text-[#7c8580]'}" aria-label="Favori">
+                          <i data-lucide="heart" class="w-3.5 h-3.5 ${isFavoriteTitle(si.title) ? 'fill-current' : ''}"></i>
+                        </button>
+                        <button type="button" data-ask-shelf="${escapeHtml(si.title)}" data-ask-cat="${escapeHtml(si.category)}" class="btn-primary px-3 py-1.5 text-[11.5px]">Ödünç Sor</button>
+                      </div>`
                   }
                 </div>
               `).join('') || `<div class="card p-6 text-center text-[13px] text-[#66706a]">Rafta henüz eşya yok. Profil sekmesinden kendi hazır eşyalarını ekleyebilirsin.</div>`}
@@ -2196,10 +2323,13 @@
                   <!-- Mini Chat -->
                   ${msgs.length > 0 ? `
                     <div class="flex flex-col gap-1.5 bg-[#f7f5f0] rounded-xl p-2.5 max-h-36 overflow-y-auto">
-                      ${msgs.map(m => `
+                      ${msgs.map((m, mi) => `
                         ${m.sender === 'system'
                           ? `<div class="px-2.5 py-1.5 rounded-xl bg-[#fef3f2] border border-[#b42318]/20 text-[#b42318] text-[11px] font-semibold flex items-center gap-1.5"><i data-lucide="shield-alert" class="w-3.5 h-3.5 flex-shrink-0"></i><span>${escapeHtml(m.text)}</span></div>`
-                          : `<div class="px-3 py-1.5 text-[12px] max-w-[85%] ${m.sender === 'me' ? 'msg-bubble-me' : 'msg-bubble-them'}">${escapeHtml(m.text)}</div>`
+                          : `<div class="px-3 py-1.5 text-[12px] max-w-[85%] ${m.sender === 'me' ? 'msg-bubble-me' : 'msg-bubble-them'}">
+                              ${m.photoUrl ? `<img src="${escapeHtml(m.photoUrl)}" alt="Sohbet fotoğrafı" class="w-40 max-h-40 object-cover rounded-lg mb-1 border border-black/10 cursor-zoom-in block" data-lightbox-kind="chat" data-lightbox-id="${escapeHtml(item.id)}" data-lightbox-msg-idx="${mi}" />` : ''}
+                              <span>${escapeHtml(m.text)}</span>
+                            </div>`
                         }
                       `).join('')}
                     </div>
@@ -3918,17 +4048,29 @@
       });
 
       content.querySelectorAll('[data-photo-input]').forEach(inp => {
-        inp.addEventListener('change', (e) => {
+        inp.addEventListener('change', async (e) => {
           const file = e.target.files && e.target.files[0];
           if (!file) return;
           const id = inp.dataset.photoInput;
-          const reader = new FileReader();
-          reader.onload = () => {
-            handoffPhotos[id] = reader.result;
+          const item = state.requests.find(r => r.id === id);
+          if (!item) return;
+          try {
+            showToast('Fotoğraf yükleniyor...');
+            const url = await uploadItemPhoto(file, 'chat');
+            handoffPhotos[id] = url;
+            item.messages = normalizeMessages(item.messages);
+            item.messages.push({
+              sender: 'me',
+              text: item.status === 'borrowed' ? 'İade durumu fotoğrafı' : 'Teslim durumu fotoğrafı',
+              photoUrl: url
+            });
+            updateRequestDb(item);
+            saveState();
             render();
-            showToast('Teslim durumu fotoğrafı eklendi');
-          };
-          reader.readAsDataURL(file);
+            showToast('Durum fotoğrafı sohbete gönderildi');
+          } catch (err) {
+            showToast('Fotoğraf gönderilemedi, tekrar dene.');
+          }
         });
       });
 
@@ -4328,6 +4470,19 @@
       const content = document.getElementById('app-content');
       if (state.activeTab === 'home') {
         content.innerHTML = renderHome();
+        if (state.homeView === 'map') {
+          const myCode = state.activeCircle !== 'mahalle' ? getMyGroupCode(state.activeCircle) : null;
+          const mapItems = state.requests.filter(r => {
+            if (r.status === 'done' || isBlocked(r.owner)) return false;
+            if (r.circle !== state.activeCircle) return false;
+            if (myCode && r.groupCode && r.groupCode !== myCode && !r.isMine) return false;
+            if (state.onlyTrusted && !r.isMine && Number(r.ownerScore || 0) <= 0) return false;
+            if (!r.isMine && state.activeCircle === 'mahalle' && getRequestDistanceMeters(r) > state.radius) return false;
+            if (state.selectedCategory !== 'Tümü' && r.category !== state.selectedCategory) return false;
+            return true;
+          });
+          setTimeout(() => initHomeMap(mapItems), 60);
+        }
       } else if (state.activeTab === 'search') {
         content.innerHTML = renderSearch();
       } else if (state.activeTab === 'loans') {
@@ -4512,6 +4667,18 @@
           note: req.note || '',
           req: null
         });
+      } else if (kind === 'chat') {
+        const req = state.requests.find(r => r.id === id);
+        const mi = Number(trigger.dataset.lightboxMsgIdx);
+        const msg = (req && Array.isArray(req.messages) && Number.isFinite(mi)) ? req.messages[mi] : null;
+        if (!msg || !msg.photoUrl) return;
+        openLightbox({
+          img: msg.photoUrl,
+          title: req.title,
+          sub: 'Sohbet · Durum Fotoğrafı',
+          note: msg.text || '',
+          req: null
+        });
       } else if (kind === 'shelf') {
         const list = (typeof state.shelfItems !== 'undefined' && Array.isArray(state.shelfItems)) ? state.shelfItems : [];
         const si = list.find(x => x.id === id);
@@ -4523,6 +4690,39 @@
           note: si.note || '',
           req: null
         });
+      }
+    }, true);
+
+
+    document.addEventListener('click', (e) => {
+      const favBtn = e.target.closest('[data-toggle-fav-title]');
+      if (favBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleFavoriteItem(favBtn.dataset.toggleFavTitle, favBtn.dataset.toggleFavCat);
+        return;
+      }
+      const qaBtn = e.target.closest('[data-quick-ask-title]');
+      if (qaBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        openQuickAsk(qaBtn.dataset.quickAskTitle, qaBtn.dataset.quickAskCat);
+        return;
+      }
+      const hvBtn = e.target.closest('[data-home-view]');
+      if (hvBtn) {
+        e.preventDefault();
+        state.homeView = hvBtn.dataset.homeView;
+        saveState();
+        render();
+        return;
+      }
+      const mapDetailBtn = e.target.closest('[data-map-open-detail]');
+      if (mapDetailBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        activeModal = { type: 'detail', id: mapDetailBtn.dataset.mapOpenDetail };
+        renderModal();
       }
     }, true);
 
