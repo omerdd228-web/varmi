@@ -546,6 +546,9 @@
         returnDueAt: row.return_due_at ? Number(row.return_due_at) : null,
         sharedWithContact: Boolean(row.shared_with_contact),
         ownerId: row.owner_id || null,
+        groupCode: row.group_code || null,
+        photoUrl: row.photo_url || null,
+        extendPending: Boolean(row.extend_pending),
         isMine: (currentUser && row.owner_id === currentUser.id) || myReqIds.includes(row.id)
       };
     }
@@ -580,6 +583,9 @@
         checkin_ends_at: r.checkinEndsAt || null,
         return_due_at: r.returnDueAt || null,
         shared_with_contact: Boolean(r.sharedWithContact),
+        group_code: r.groupCode || null,
+        photo_url: r.photoUrl || null,
+        extend_pending: Boolean(r.extendPending),
         owner_id: r.ownerId || (currentUser ? currentUser.id : null)
       };
     }
@@ -633,6 +639,7 @@
         owner: row.owner || 'Komşu',
         ownerId: row.owner_id || null,
         distance: Number(row.distance ?? 150),
+        photoUrl: row.photo_url || null,
         isMine: Boolean(currentUser && row.owner_id && row.owner_id === currentUser.id)
       };
     }
@@ -660,7 +667,8 @@
           owner: item.owner || state.profile.name || 'Komşu',
           title: item.title || '',
           category: item.category || 'Alet',
-          distance: Number(item.distance ?? 0)
+          distance: Number(item.distance ?? 0),
+          photo_url: item.photoUrl || null
         });
       } catch (e) {}
     }
@@ -706,6 +714,12 @@
           if (Array.isArray(data.badges)) state.profile.badges = data.badges;
           if (Array.isArray(data.history)) state.history = data.history;
           if (Array.isArray(data.blocked_owners)) state.blockedOwners = data.blocked_owners;
+          if (data.group_codes && typeof data.group_codes === 'object') {
+            state.groupCodes = {
+              apartman: data.group_codes.apartman || generateGroupCode('APT'),
+              arkadas: data.group_codes.arkadas || generateGroupCode('ARK')
+            };
+          }
           saveState();
           render();
         } else if (!error && !data) {
@@ -741,7 +755,8 @@
           tags: state.profile.tags || [],
           badges: state.profile.badges || [],
           history: (state.history || []).slice(0, 20),
-          blocked_owners: state.blockedOwners || []
+          blocked_owners: state.blockedOwners || [],
+          group_codes: state.groupCodes || {}
         });
       } catch (e) {}
     }
@@ -1112,8 +1127,10 @@
                 render();
                 if (isBrandNew && !incoming.isMine) {
                   showToast('Yeni talep: ' + incoming.title);
+                  pushBrowserNotif('Var mı? · Yeni talep', incoming.title);
                 } else if (incoming.isMine && prevStatus === 'open' && incoming.status === 'matched') {
                   showToast('Eşleşme sağlandı: ' + incoming.title + ' — Ödünçler ekranına bak!');
+                  pushBrowserNotif('Eşleşme sağlandı', incoming.title + ' için buluşma açıldı.');
                 } else if (incoming.isMine && prevStatus === 'matched' && incoming.status === 'borrowed') {
                   showToast('Alış kodu onaylandı: ' + incoming.title);
                 } else if (incoming.isMine && prevStatus === 'borrowed' && incoming.status === 'done') {
@@ -1207,6 +1224,72 @@
       'otopark', 'bodrum', 'tenha'
     ];
 
+    function generateGroupCode(prefix) {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return prefix + '-' + out;
+    }
+
+    function getMyGroupCode(circleId) {
+      if (!state.groupCodes) state.groupCodes = {};
+      if (!state.groupCodes.apartman) state.groupCodes.apartman = generateGroupCode('APT');
+      if (!state.groupCodes.arkadas) state.groupCodes.arkadas = generateGroupCode('ARK');
+      return circleId === 'apartman' ? state.groupCodes.apartman : state.groupCodes.arkadas;
+    }
+
+    function pushBrowserNotif(title, body) {
+      try {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        if (!state.browserNotifsEnabled) return;
+        new Notification(title, { body, icon: './icon-192.png' });
+      } catch (e) {}
+    }
+
+    let pendingCreatePhoto = null;
+
+    function compressImageFile(file, maxW = 720, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Dosya okunamadı'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Görsel yüklenemedi'));
+          img.onload = () => {
+            const scale = Math.min(1, maxW / Math.max(img.width, img.height));
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function uploadItemPhoto(file, prefix = 'item') {
+      const dataUrl = await compressImageFile(file);
+      if (sbClient && currentUser) {
+        try {
+          const blob = await (await fetch(dataUrl)).blob();
+          const path = `${currentUser.id}/${prefix}-${Date.now()}.jpg`;
+          const { error } = await sbClient.storage.from('varmi-photos').upload(path, blob, {
+            contentType: 'image/jpeg',
+            upsert: true
+          });
+          if (!error) {
+            const { data } = sbClient.storage.from('varmi-photos').getPublicUrl(path);
+            if (data && data.publicUrl) return data.publicUrl;
+          }
+        } catch (e) {}
+      }
+      return dataUrl;
+    }
+
     const USER_LOC_KEY = 'varmi_user_loc_v1';
     let userLocation = (() => {
       try {
@@ -1280,6 +1363,10 @@
       activeCircle: 'mahalle',
       radius: 300,
       selectedCategory: 'Tümü',
+      sortBy: 'newest',
+      onlyTrusted: false,
+      browserNotifsEnabled: false,
+      groupCodes: { apartman: '', arkadas: '' },
       searchQuery: '',
       urgentOnly: false,
       searchRadius: 500,
@@ -1699,7 +1786,7 @@
       const tier = getTrustLevel();
       const tierLocked = Boolean(item.highValue && !tier.canHighValue && item.status === 'open' && !item.isMine);
 
-      let actionLabel = nightLocked ? 'Gece Kısıtlı (22:00–08:00)' : tierLocked ? 'Seviye 2+ Gerekli (3 teslim)' : 'Bende var';
+      let actionLabel = nightLocked ? 'Gece Kısıtlı (22:00–08:00)' : tierLocked ? 'Seviye 2+ Gerekli (6 teslim)' : 'Bende var';
       let actionClass = 'btn-soft w-full py-2 text-[13px]';
       if (item.isMine && item.status === 'open') {
         actionLabel = 'Talebi Yönet';
@@ -1733,9 +1820,13 @@
                 <span>${escapeHtml(item.meetingPoint)}</span>
               </div>
             </div>
-            <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="background:${col.bg}; color:${col.fg};">
-              <i data-lucide="${categoryIcon(item.category)}" class="w-5 h-5"></i>
-            </div>
+            ${item.photoUrl ? `
+              <img src="${escapeHtml(item.photoUrl)}" alt="${escapeHtml(item.title)}" class="w-12 h-12 rounded-xl object-cover border border-black/10 flex-shrink-0" />
+            ` : `
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="background:${col.bg}; color:${col.fg};">
+                <i data-lucide="${categoryIcon(item.category)}" class="w-5 h-5"></i>
+              </div>
+            `}
           </div>
           <button type="button" class="mt-3 ${actionClass}" data-card-action="${escapeHtml(item.id)}" ${nightLocked || tierLocked ? 'disabled' : ''}>
             ${escapeHtml(actionLabel)}
@@ -1749,13 +1840,19 @@
       const unreadCount = notifs.filter(n => !state.seenNotifIds.includes(n.id)).length;
       const circleObj = CIRCLES.find(c => c.id === state.activeCircle) || CIRCLES[0];
 
+      const myActiveCode = state.activeCircle !== 'mahalle' ? getMyGroupCode(state.activeCircle) : null;
       const filtered = state.requests.filter(r => {
         if (r.status === 'done' || isBlocked(r.owner)) return false;
         if (r.circle !== state.activeCircle) return false;
-        if (state.activeCircle === 'mahalle' && r.distance > state.radius) return false;
+        if (myActiveCode && r.groupCode && r.groupCode !== myActiveCode && !r.isMine) return false;
+        if (state.onlyTrusted && !r.isMine && Number(r.ownerScore || 0) <= 0) return false;
+        if (state.activeCircle === 'mahalle' && getRequestDistanceMeters(r) > state.radius) return false;
         if (state.selectedCategory !== 'Tümü' && r.category !== state.selectedCategory) return false;
         return true;
       });
+      if (state.sortBy === 'nearest') {
+        filtered.sort((a, b) => getRequestDistanceMeters(a) - getRequestDistanceMeters(b));
+      }
 
       return `
         <header class="pt-2 pb-2.5 flex items-center justify-between gap-2">
@@ -1771,7 +1868,7 @@
             ` : `
               <button id="copy-invite-btn" type="button" class="pill-muted inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold active:scale-95 transition" title="Davet kodunu kopyala">
                 <i data-lucide="copy" class="w-3 h-3 text-[#2f6f4e]"></i>
-                <span>${escapeHtml(circleObj.invite)}</span>
+                <span>${escapeHtml(getMyGroupCode(state.activeCircle))}</span>
               </button>
             `}
             <button id="open-safety-center-btn" type="button" class="w-9 h-9 rounded-full bg-[#e6f0ea] border border-[#2f6f4e]/20 flex items-center justify-center text-[#2f6f4e]" aria-label="Güvenlik merkezi" title="Güvenlik Kalkanı">
@@ -1811,7 +1908,20 @@
           <span>Eşya Sor</span>
         </button>
 
-        <div class="chip-scroll mt-3.5 mb-3">
+        ${state.activeCircle !== 'mahalle' ? `
+          <div class="card p-2.5 mb-3 flex items-center justify-between gap-2 text-[11.5px]">
+            <div class="min-w-0">
+              <span class="text-[#66706a]">Özel grup kodun:</span>
+              <strong class="font-mono text-[#1d392d] ml-1">${escapeHtml(getMyGroupCode(state.activeCircle))}</strong>
+            </div>
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              <button id="join-group-btn" type="button" class="px-2.5 py-1 rounded-lg bg-[#e6f0ea] text-[#2f6f4e] font-semibold">Kod Gir</button>
+              <button id="new-group-btn" type="button" class="px-2 py-1 rounded-lg bg-[#f7f5f0] text-[#525b55] font-semibold" title="Yeni kod üret">Yeni</button>
+            </div>
+          </div>
+        ` : ''}
+
+        <div class="chip-scroll mt-3.5 mb-2">
           ${CATEGORIES.map(cat => {
             const active = state.selectedCategory === cat;
             return `
@@ -1820,6 +1930,12 @@
               </button>
             `;
           }).join('')}
+        </div>
+
+        <div class="flex items-center gap-1.5 mb-3 text-[11px] font-semibold">
+          <button type="button" data-sort="newest" class="px-2.5 py-1 rounded-full transition ${state.sortBy !== 'nearest' ? 'bg-[#e6f0ea] text-[#2f6f4e]' : 'bg-white text-[#66706a] border border-black/5'}">En Yeni</button>
+          <button type="button" data-sort="nearest" class="px-2.5 py-1 rounded-full transition ${state.sortBy === 'nearest' ? 'bg-[#e6f0ea] text-[#2f6f4e]' : 'bg-white text-[#66706a] border border-black/5'}">En Yakın</button>
+          <button id="toggle-trusted-btn" type="button" class="px-2.5 py-1 rounded-full transition ${state.onlyTrusted ? 'bg-[#1d392d] text-white' : 'bg-white text-[#66706a] border border-black/5'}">Sv.2+ Onaylı</button>
         </div>
 
         <div class="space-y-3 mt-1">
@@ -1997,12 +2113,27 @@
                   </div>
 
                   ${item.status === 'borrowed' ? `
-                    <div class="flex items-center justify-between gap-2 bg-[#f6ede4] border border-[#a8652e]/20 rounded-xl px-3 py-2">
-                      <div class="flex items-center gap-1.5 text-[12px] font-semibold text-[#a8652e]">
-                        <i data-lucide="clock" class="w-3.5 h-3.5"></i>
-                        <span>İadeye kalan: <strong>${escapeHtml(formatReturnLeft(item.returnDueAt))}</strong></span>
+                    <div class="bg-[#f6ede4] border border-[#a8652e]/20 rounded-xl px-3 py-2 space-y-2">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 text-[12px] font-semibold text-[#a8652e]">
+                          <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                          <span>İadeye kalan: <strong>${escapeHtml(formatReturnLeft(item.returnDueAt))}</strong></span>
+                        </div>
+                        ${item.isMine && !item.extendPending ? `
+                          <button type="button" data-extend-loan="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-white text-[#a8652e] text-[11px] font-bold border border-[#a8652e]/20 flex-shrink-0">+1 saat iste</button>
+                        ` : item.isMine && item.extendPending ? `
+                          <span class="px-2 py-0.5 rounded-lg bg-white text-[#a8652e] text-[10.5px] font-semibold flex-shrink-0">Onay bekleniyor</span>
+                        ` : ''}
                       </div>
-                      <button type="button" data-extend-loan="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-white text-[#a8652e] text-[11px] font-bold border border-[#a8652e]/20 flex-shrink-0">+1 saat uzat</button>
+                      ${!item.isMine && item.extendPending ? `
+                        <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[#a8652e]/15">
+                          <span class="text-[11px] font-semibold text-[#1c2520]">Komşun +1 saat uzatma istiyor</span>
+                          <div class="flex items-center gap-1.5 flex-shrink-0">
+                            <button type="button" data-approve-extend="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-[#2f6f4e] text-white text-[11px] font-bold">Onayla</button>
+                            <button type="button" data-reject-extend="${escapeHtml(item.id)}" class="px-2 py-1 rounded-lg bg-white text-[#b42318] text-[11px] font-semibold border border-black/10">Reddet</button>
+                          </div>
+                        </div>
+                      ` : ''}
                     </div>
                   ` : ''}
 
@@ -2265,8 +2396,24 @@
           <button id="logout-btn" type="button" class="px-3 py-1.5 rounded-lg bg-[#fef3f2] text-[#b42318] font-semibold text-[12px] flex-shrink-0">Çıkış Yap</button>
         </div>
 
-        <button id="reset-demo-btn" type="button" class="w-full mt-6 py-2.5 text-[12px] font-semibold text-[#7c8580] hover:text-[#c25b3f] transition">
-          Demo verilerini sıfırla
+        <div class="card p-3.5 mt-4 space-y-2.5 text-[12.5px]">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="font-semibold text-[#1c2520]">Tarayıcı Bildirimleri</div>
+              <div class="text-[11px] text-[#66706a]">Yeni talep ve eşleşme uyarıları</div>
+            </div>
+            <button id="browser-notif-toggle" type="button" class="w-11 h-6 rounded-full p-0.5 transition ${state.browserNotifsEnabled ? 'bg-[#2f6f4e]' : 'bg-[#d5d1c8]'}">
+              <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.browserNotifsEnabled ? 'translate-x-5' : 'translate-x-0'}"></div>
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-black/5">
+            <button id="open-privacy-btn" type="button" class="btn-soft py-2 text-[11.5px]">Gizlilik & KVKK</button>
+            <button id="export-data-btn" type="button" class="btn-soft py-2 text-[11.5px]">Verilerimi İndir</button>
+          </div>
+        </div>
+
+        <button id="delete-account-btn" type="button" class="w-full mt-4 py-2.5 text-[12px] font-semibold text-[#b42318]/80 hover:text-[#b42318] transition">
+          Hesabımı ve Verilerimi Kalıcı Sil
         </button>
       `;
     }
@@ -2803,6 +2950,26 @@
             </div>
           </div>
         `;
+      } else if (activeModal.type === 'privacy') {
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-[18px] font-bold">Gizlilik & KVKK Özeti</h2>
+                <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="space-y-2.5 text-[12.5px] text-[#3d4741] leading-relaxed">
+                <p><strong>Açık adres paylaşılmaz:</strong> Diğer komşular sadece seçtiğin kamusal buluşma noktasını ve yaklaşık mesafeyi görür.</p>
+                <p><strong>Minimal veri ilkesi:</strong> Adli sicil belgesi veya T.C. kimlik numarası istenmez ve saklanmaz.</p>
+                <p><strong>Kontrol sende:</strong> Profil ekranından verilerini JSON olarak indirebilir veya hesabını ve tüm kayıtlarını tek dokunuşla kalıcı silebilirsin.</p>
+              </div>
+              <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[14px] mt-4">Anladım</button>
+            </div>
+          </div>
+        `;
       }
 
       lucide.createIcons({ nodes: [root] });
@@ -3142,6 +3309,26 @@
         });
       }
 
+      const newPhotoInp = document.getElementById('new-photo-input');
+      if (newPhotoInp) {
+        pendingCreatePhoto = null;
+        newPhotoInp.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try {
+            showToast('Fotoğraf hazırlanıyor...');
+            pendingCreatePhoto = await uploadItemPhoto(file, 'req');
+            const prev = document.getElementById('new-photo-preview');
+            if (prev) {
+              prev.innerHTML = `<img src="${escapeHtml(pendingCreatePhoto)}" class="w-16 h-16 rounded-xl object-cover border border-black/10" />`;
+              prev.classList.remove('hidden');
+            }
+          } catch (err) {
+            showToast('Fotoğraf eklenemedi');
+          }
+        });
+      }
+
       const createForm = document.getElementById('create-form');
       if (createForm) {
         createForm.addEventListener('submit', (e) => {
@@ -3171,6 +3358,8 @@
             meetingLng: pendingCreateCoords.lng,
             meetingHint: (document.getElementById('new-hint') ? document.getElementById('new-hint').value.trim() : ''),
             isPublicPoint: meetingPoint !== 'Apartman Kapısı',
+            groupCode: state.activeCircle !== 'mahalle' ? getMyGroupCode(state.activeCircle) : null,
+            photoUrl: pendingCreatePhoto || null,
             note,
             status: 'open',
             ownerId: currentUser ? currentUser.id : null,
@@ -3289,10 +3478,55 @@
       const copyBtn = document.getElementById('copy-invite-btn');
       if (copyBtn) {
         copyBtn.addEventListener('click', () => {
-          const circleObj = CIRCLES.find(c => c.id === state.activeCircle);
-          if (!circleObj) return;
-          copyText(circleObj.invite);
-          showToast('Davet kodu kopyalandı: ' + circleObj.invite);
+          const code = getMyGroupCode(state.activeCircle);
+          copyText(code);
+          showToast('Davet kodu kopyalandı: ' + code);
+        });
+      }
+
+      const joinGroupBtn = document.getElementById('join-group-btn');
+      if (joinGroupBtn) {
+        joinGroupBtn.addEventListener('click', () => {
+          const entered = window.prompt('Komşundan aldığın grup kodunu gir (örn: APT-4K9M):', getMyGroupCode(state.activeCircle));
+          if (!entered) return;
+          const clean = entered.trim().toUpperCase().slice(0, 14);
+          if (!clean) return;
+          if (!state.groupCodes) state.groupCodes = {};
+          state.groupCodes[state.activeCircle] = clean;
+          saveState();
+          saveUserProfileDb();
+          render();
+          showToast('Gruba katıldın: ' + clean);
+        });
+      }
+
+      const newGroupBtn = document.getElementById('new-group-btn');
+      if (newGroupBtn) {
+        newGroupBtn.addEventListener('click', () => {
+          const code = generateGroupCode(state.activeCircle === 'apartman' ? 'APT' : 'ARK');
+          if (!state.groupCodes) state.groupCodes = {};
+          state.groupCodes[state.activeCircle] = code;
+          saveState();
+          saveUserProfileDb();
+          render();
+          showToast('Yeni özel kod oluşturuldu: ' + code);
+        });
+      }
+
+      content.querySelectorAll('[data-sort]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.sortBy = btn.dataset.sort;
+          saveState();
+          render();
+        });
+      });
+
+      const trustedBtn = document.getElementById('toggle-trusted-btn');
+      if (trustedBtn) {
+        trustedBtn.addEventListener('click', () => {
+          state.onlyTrusted = !state.onlyTrusted;
+          saveState();
+          render();
         });
       }
 
@@ -3565,13 +3799,42 @@
         btn.addEventListener('click', () => {
           const item = state.requests.find(r => r.id === btn.dataset.extendLoan);
           if (!item) return;
-          item.returnDueAt = (item.returnDueAt || Date.now()) + 60 * 60 * 1000;
+          item.extendPending = true;
           item.messages = normalizeMessages(item.messages);
           item.messages.push({ sender: 'me', text: 'Müsaitsen iade süresini +1 saat uzatabilir miyiz?' });
           upsertRequestDb(item);
           saveState();
           render();
-          showToast('İade süresi +1 saat uzatıldı');
+          showToast('Uzatma isteği karşı tarafa gönderildi');
+        });
+      });
+
+      content.querySelectorAll('[data-approve-extend]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.requests.find(r => r.id === btn.dataset.approveExtend);
+          if (!item) return;
+          item.extendPending = false;
+          item.returnDueAt = (item.returnDueAt || Date.now()) + 60 * 60 * 1000;
+          item.messages = normalizeMessages(item.messages);
+          item.messages.push({ sender: 'system', text: 'Uzatma onaylandı: İade süresine +1 saat eklendi.' });
+          upsertRequestDb(item);
+          saveState();
+          render();
+          showToast('Uzatma onaylandı (+1 saat)');
+        });
+      });
+
+      content.querySelectorAll('[data-reject-extend]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.requests.find(r => r.id === btn.dataset.rejectExtend);
+          if (!item) return;
+          item.extendPending = false;
+          item.messages = normalizeMessages(item.messages);
+          item.messages.push({ sender: 'system', text: 'Uzatma isteği reddedildi. Mevcut iade saati geçerlidir.' });
+          upsertRequestDb(item);
+          saveState();
+          render();
+          showToast('Uzatma isteği reddedildi');
         });
       });
 
@@ -3621,15 +3884,83 @@
         });
       }
 
-      const resetBtn = document.getElementById('reset-demo-btn');
-      if (resetBtn) {
-        resetBtn.addEventListener('click', () => {
-          pendingReplyTimers.forEach(t => clearTimeout(t));
-          pendingReplyTimers = [];
-          state = structuredClone(DEFAULT_STATE);
+      const bnToggle = document.getElementById('browser-notif-toggle');
+      if (bnToggle) {
+        bnToggle.addEventListener('click', async () => {
+          if (!state.browserNotifsEnabled) {
+            if (!('Notification' in window)) {
+              showToast('Bu tarayıcı bildirimleri desteklemiyor');
+              return;
+            }
+            const perm = await Notification.requestPermission();
+            if (perm !== 'granted') {
+              showToast('Bildirim izni verilmedi');
+              return;
+            }
+            state.browserNotifsEnabled = true;
+            showToast('Tarayıcı bildirimleri açıldı');
+          } else {
+            state.browserNotifsEnabled = false;
+            showToast('Tarayıcı bildirimleri kapatıldı');
+          }
           saveState();
           render();
-          showToast('Demo verileri sıfırlandı');
+        });
+      }
+
+      const privBtn = document.getElementById('open-privacy-btn');
+      if (privBtn) {
+        privBtn.addEventListener('click', () => {
+          activeModal = { type: 'privacy' };
+          renderModal();
+        });
+      }
+
+      const expBtn = document.getElementById('export-data-btn');
+      if (expBtn) {
+        expBtn.addEventListener('click', () => {
+          const payload = {
+            exportedAt: new Date().toISOString(),
+            email: currentUser ? currentUser.email : null,
+            profile: state.profile,
+            groupCodes: state.groupCodes,
+            history: state.history,
+            blockedOwners: state.blockedOwners,
+            myRequests: (state.requests || []).filter(r => r.isMine),
+            myShelfItems: (state.shelfItems || []).filter(i => i.isMine)
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'varmi-verilerim.json';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+          showToast('Verilerin indirildi (varmi-verilerim.json)');
+        });
+      }
+
+      const delAccBtn = document.getElementById('delete-account-btn');
+      if (delAccBtn) {
+        delAccBtn.addEventListener('click', async () => {
+          const ok = window.confirm('Tüm taleplerin, raf eşyaların ve profil verilerin silinip çıkış yapılacak. Emin misin?');
+          if (!ok) return;
+          if (sbClient && currentUser) {
+            try { await sbClient.from('requests').delete().eq('owner_id', currentUser.id); } catch (e) {}
+            try { await sbClient.from('shelf_items').delete().eq('owner_id', currentUser.id); } catch (e) {}
+            try { await sbClient.from('profiles').delete().eq('id', currentUser.id); } catch (e) {}
+            try { await sbClient.auth.signOut(); } catch (e) {}
+          }
+          stopLiveSync();
+          currentUser = null;
+          try {
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(MY_REQ_KEY);
+            localStorage.removeItem(APPLIED_RATINGS_KEY);
+          } catch (e) {}
+          state = structuredClone(DEFAULT_STATE);
+          authMode = 'login';
+          render();
+          showToast('Verilerin silindi ve çıkış yapıldı');
         });
       }
     }
