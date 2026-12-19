@@ -231,6 +231,7 @@
     }
 
     .sheet-backdrop {
+      z-index: 2000 !important;
       position: absolute;
       inset: 0;
       background: rgba(18, 25, 21, 0.45);
@@ -1593,7 +1594,7 @@
     let detailMap = null;
     let createMap = null;
     let createMarker = null;
-    let pendingCreateCoords = { lat: 41.0428, lng: 29.0094 };
+    let pendingCreateCoords = (userLocation && typeof userLocation.lat === 'number') ? { lat: userLocation.lat, lng: userLocation.lng } : { lat: 41.0428, lng: 29.0094 };
     const TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
 
     function mapsDirectionsUrl(lat, lng) {
@@ -1635,6 +1636,11 @@
     function initCreateMap() {
       const el = document.getElementById('create-leaflet-map');
       if (!el || !window.L) return;
+      if (userLocation && typeof userLocation.lat === 'number' && typeof userLocation.lng === 'number') {
+        if (Math.abs(pendingCreateCoords.lat - 41.0428) < 0.0005 && Math.abs(pendingCreateCoords.lng - 29.0094) < 0.0005) {
+          pendingCreateCoords = { lat: Number(userLocation.lat.toFixed(6)), lng: Number(userLocation.lng.toFixed(6)) };
+        }
+      }
       if (createMap) { try { createMap.remove(); } catch (e) {} createMap = null; }
       createMap = L.map(el, { zoomControl: true, attributionControl: false }).setView([pendingCreateCoords.lat, pendingCreateCoords.lng], 15);
       L.tileLayer(TILE_URL, { maxZoom: 19 }).addTo(createMap);
@@ -1760,7 +1766,7 @@
       activeModal = { type: 'create', presetTitle: title || '', presetCategory: category || 'Alet' };
       renderModal();
       const tInput = document.getElementById('new-title');
-      const cInput = document.getElementById('new-cat');
+      const cInput = document.getElementById('new-category');
       if (tInput && title) tInput.value = title;
       if (cInput && category) cInput.value = category;
     }
@@ -1781,7 +1787,7 @@
         : (items[0] ? Number(items[0].meetingLng || 29.0094) : 29.0094);
 
       homeMapInstance = L.map(el, { zoomControl: true, attributionControl: false }).setView([centerLat, centerLng], 15);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(homeMapInstance);
+      L.tileLayer(TILE_URL, { maxZoom: 19 }).addTo(homeMapInstance);
 
       const bounds = [];
       if (userLocation && typeof userLocation.lat === 'number') {
@@ -1801,7 +1807,7 @@
         }).addTo(homeMapInstance);
         const popupHtml = `
           <div style="min-width:140px;font-family:inherit;">
-            <div style="font-weight:700;font-size:13px;color:#1c2520;">${escapeHtml(item.title)}</div>
+            <div style="font-weight:700;font-size:13px;color:#1c2520;">${escapeHtml(item.title)}${item.isMine ? ' <span style="font-size:10px;background:#e6f0ea;color:#2f6f4e;padding:1px 5px;border-radius:99px;font-weight:700;">Senin</span>' : ''}</div>
             <div style="font-size:11.5px;color:#66706a;margin:2px 0 6px;">${escapeHtml(fuzzyDistance(getRequestDistanceMeters(item)))} · ${escapeHtml(item.meetingPoint)}</div>
             <button type="button" data-map-open-detail="${escapeHtml(item.id)}" style="width:100%;padding:5px 8px;border-radius:8px;background:#2f6f4e;color:#fff;font-size:11.5px;font-weight:700;border:none;cursor:pointer;">İncele</button>
           </div>
@@ -2074,7 +2080,7 @@
 
         ${state.homeView === 'map' ? `
           <div class="card overflow-hidden border border-black/10 mt-1">
-            <div id="home-leaflet-map" style="height:360px;width:100%;"></div>
+            <div id="home-leaflet-map" style="height:360px;width:100%;position:relative;z-index:1;isolation:isolate;"></div>
             <div class="px-3 py-2 bg-white text-[11.5px] text-[#66706a] flex items-center justify-between">
               <span>${filtered.length} açık talep gösteriliyor</span>
               <span class="font-semibold text-[#2f6f4e]">Pinlere dokunup incele</span>
@@ -2639,7 +2645,7 @@
               </div>
 
               <div class="rounded-2xl overflow-hidden border border-black/10 bg-[#ece8df]">
-                <div id="detail-leaflet-map" style="height:176px;width:100%;"></div>
+                <div id="detail-leaflet-map" style="height:176px;width:100%;position:relative;z-index:1;isolation:isolate;"></div>
                 <div class="bg-white px-3 py-2 flex items-center justify-between gap-2 text-[12px]">
                   <div class="min-w-0">
                     <div class="font-bold text-[#1c2520] truncate">${escapeHtml(item.meetingPoint)}</div>
@@ -4721,6 +4727,7 @@
       if (mapDetailBtn) {
         e.preventDefault();
         e.stopPropagation();
+        if (homeMapInstance) { try { homeMapInstance.closePopup(); } catch (err) {} }
         activeModal = { type: 'detail', id: mapDetailBtn.dataset.mapOpenDetail };
         renderModal();
       }
