@@ -1247,6 +1247,7 @@
     }
 
     let pendingCreatePhoto = null;
+    let pendingShelfPhoto = null;
 
     function compressImageFile(file, maxW = 720, quality = 0.72) {
       return new Promise((resolve, reject) => {
@@ -2020,9 +2021,9 @@
               .map(si => `
                 <div class="card p-3.5 flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-9 h-9 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] flex items-center justify-center flex-shrink-0">
+                    ${si.photoUrl ? `<img src="${escapeHtml(si.photoUrl)}" alt="${escapeHtml(si.title)}" class="w-10 h-10 rounded-xl object-cover border border-black/10 flex-shrink-0" />` : `<div class="w-9 h-9 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] flex items-center justify-center flex-shrink-0">
                       <i data-lucide="${categoryIcon(si.category)}" class="w-4 h-4"></i>
-                    </div>
+                    </div>`}
                     <div class="min-w-0">
                       <div class="text-[14px] font-bold truncate">${escapeHtml(si.title)}</div>
                       <div class="text-[11.5px] text-[#66706a] truncate">${escapeHtml(si.owner)} · ${si.isMine ? 'Senin rafında' : fuzzyDistance(si.distance)}</div>
@@ -2372,7 +2373,7 @@
             ${(state.shelfItems || []).filter(i => i.isMine).map(i => `
               <div class="bg-white border border-black/5 rounded-xl px-3 py-2 flex items-center justify-between">
                 <div class="flex items-center gap-2 min-w-0">
-                  <i data-lucide="${categoryIcon(i.category)}" class="w-3.5 h-3.5 text-[#2f6f4e]"></i>
+                  ${i.photoUrl ? `<img src="${escapeHtml(i.photoUrl)}" alt="${escapeHtml(i.title)}" class="w-8 h-8 rounded-lg object-cover border border-black/10 flex-shrink-0" />` : `<i data-lucide="${categoryIcon(i.category)}" class="w-3.5 h-3.5 text-[#2f6f4e]"></i>`}
                   <span class="text-[12.5px] font-semibold truncate">${escapeHtml(i.title)}</span>
                 </div>
                 <button type="button" data-remove-shelf="${escapeHtml(i.id)}" class="text-[#7c8580] hover:text-[#b42318] p-1" aria-label="Sil">
@@ -2755,7 +2756,7 @@
               </div>
               <div class="mt-3 text-left">
                 <label class="block text-[12px] font-semibold text-[#525b55] mb-1">Eklemek istediğin not (isteğe bağlı)</label>
-                <textarea id="thanks-note-input" rows="2" maxlength="120" placeholder="Örn: Zamanında geldi, sorunsuz teslim..." class="w-full bg-white border border-black/10 rounded-xl px-3 py-2 text-[12.5px] focus:outline-none focus:border-[#2f6f4e] resize-none">${escapeHtml(activeModal.noteInput || '')}</textarea>
+                <textarea id="thanks-note-input" rows="2" maxlength="120" placeholder="${chosenStars <= 2 ? 'Sorunu kısaca yaz (diğer komşular için faydalı olur)...' : chosenStars === 3 ? 'Nasıl daha iyi olabilirdi?' : 'Örn: Zamanında geldi, çok teşekkürler...'}" class="w-full bg-white border border-black/10 rounded-xl px-3 py-2 text-[12.5px] focus:outline-none focus:border-[#2f6f4e] resize-none">${escapeHtml(activeModal.noteInput || '')}</textarea>
               </div>
               <button id="confirm-thanks-btn" type="button" class="btn-primary w-full py-3.5 text-[15px] mt-5">
                 Onayla ve Güven Puanını Güncelle
@@ -2888,6 +2889,11 @@
                   <select id="shelf-cat-input" class="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-[13.5px] focus:outline-none focus:border-[#2f6f4e]">
                     ${CATEGORIES.filter(c => c !== 'Tümü').map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
                   </select>
+                </div>
+                <div>
+                  <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Fotoğraf Ekle <span class="font-normal text-[#7c8580]">(isteğe bağlı)</span></label>
+                  <input id="shelf-photo-input" type="file" accept="image/*" class="w-full text-[12px] text-[#525b55] file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#e6f0ea] file:text-[#2f6f4e] file:font-semibold" />
+                  <div id="shelf-photo-preview" class="mt-1.5 hidden"></div>
                 </div>
                 <button type="submit" class="btn-primary w-full py-3 text-[14.5px]">Rafıma Ekle</button>
               </form>
@@ -3381,6 +3387,26 @@
         });
       }
 
+      const shelfPhotoInp = document.getElementById('shelf-photo-input');
+      if (shelfPhotoInp) {
+        pendingShelfPhoto = null;
+        shelfPhotoInp.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try {
+            showToast('Fotoğraf hazırlanıyor...');
+            pendingShelfPhoto = await uploadItemPhoto(file, 'shelf');
+            const prev = document.getElementById('shelf-photo-preview');
+            if (prev) {
+              prev.innerHTML = `<img src="${escapeHtml(pendingShelfPhoto)}" class="w-16 h-16 rounded-xl object-cover border border-black/10" />`;
+              prev.classList.remove('hidden');
+            }
+          } catch (err) {
+            showToast('Fotoğraf eklenemedi');
+          }
+        });
+      }
+
       const shelfForm = document.getElementById('shelf-form');
       if (shelfForm) {
         shelfForm.addEventListener('submit', (e) => {
@@ -3396,8 +3422,10 @@
             owner: state.profile.name,
             ownerId: currentUser ? currentUser.id : null,
             distance: 0,
+            photoUrl: pendingShelfPhoto || null,
             isMine: true
           };
+          pendingShelfPhoto = null;
           state.shelfItems.unshift(newShelfItem);
           saveState();
           upsertShelfItemDb(newShelfItem);
