@@ -2825,6 +2825,52 @@
           `;
         })()}
 
+        <!-- Ödünç Geçmişim (Aldıklarım / Verdiklerim) -->
+        ${(() => {
+          const hf = state.historyFilter || 'all';
+          const doneAll = (state.requests || []).filter(r => r && r.status === 'done');
+          const shown = doneAll.filter(r => {
+            if (hf === 'borrowed') return Boolean(r.isMine);
+            if (hf === 'lent') return !r.isMine;
+            return true;
+          });
+          const countBorrowed = doneAll.filter(r => r.isMine).length;
+          const countLent = doneAll.filter(r => !r.isMine).length;
+          return `
+            <div class="card p-4 mt-4 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-[13.5px] font-bold text-[#1c2520]">Ödünç Geçmişim</h3>
+                <span class="text-[11px] font-semibold text-[#66706a]">${shown.length} kayıt</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1 p-1 bg-[#ece8df] rounded-xl text-[11px] font-semibold">
+                <button type="button" data-hist-filter="all" class="py-1 rounded-lg transition ${hf === 'all' ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">Tümü (${doneAll.length})</button>
+                <button type="button" data-hist-filter="borrowed" class="py-1 rounded-lg transition ${hf === 'borrowed' ? 'bg-white text-[#2f6f4e] shadow-sm' : 'text-[#66706a]'}">Aldıklarım (${countBorrowed})</button>
+                <button type="button" data-hist-filter="lent" class="py-1 rounded-lg transition ${hf === 'lent' ? 'bg-white text-[#a8652e] shadow-sm' : 'text-[#66706a]'}">Verdiklerim (${countLent})</button>
+              </div>
+              ${shown.length > 0 ? `
+                <div class="space-y-1.5 max-h-56 overflow-y-auto pr-0.5">
+                  ${shown.slice(0, 12).map(r => {
+                    const est = estimateItemSavings(r.title, r.category);
+                    const ts = r.completedAt || (String(r.id || '').startsWith('req-') ? Number(String(r.id).slice(4)) : null);
+                    const dStr = (ts && Number.isFinite(ts) && ts > 1700000000000) ? new Date(ts).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) : 'Tamamlandı';
+                    return `
+                      <div class="flex items-center justify-between gap-2 rounded-xl bg-[#f7f5f0] px-3 py-2 text-[12px]">
+                        <div class="min-w-0">
+                          <div class="font-bold text-[#1c2520] truncate">${escapeHtml(r.title)}</div>
+                          <div class="text-[10.5px] text-[#66706a] truncate">${r.isMine ? 'Aldığım' : 'Verdiğim'} · ${escapeHtml(r.owner)} · ${escapeHtml(dStr)}</div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0 ${r.isMine ? 'bg-[#e6f0ea] text-[#2f6f4e]' : 'bg-[#f6ede4] text-[#a8652e]'}">${r.isMine ? '+' + est + ' ₺' : 'Verildi'}</span>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : `
+                <div class="text-[12px] text-[#66706a] text-center py-3">Bu sekmede henüz tamamlanan ödünç yok.</div>
+              `}
+            </div>
+          `;
+        })()}
+
         <!-- Rozetler Kartı -->
         <div class="card p-4 mt-4 space-y-2.5">
           <div class="flex items-center justify-between">
@@ -3238,7 +3284,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v39)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v40)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -3272,7 +3318,7 @@
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">7. Gerçekçi Tasarruf, Rozetler &amp; Karanlık Mod</div>
-                  <div class="text-[#66706a]">Tasarruf hesabı eşyanın türüne göre (vida ~25 ₺, matkap ~1.200 ₺ gibi) yapılır. Üstteki <strong>ay/güneş</strong> butonuyla koyu temayı anında açıp kapatabilirsin.</div>
+                  <div class="text-[#66706a]">Tasarruf hesabı eşyanın türüne göre (vida ~25 ₺, matkap ~1.200 ₺ gibi) yapılır. <strong>Profil → Ödünç Geçmişim</strong> kısmından <strong>Aldıklarım / Verdiklerim</strong> olarak filtreleyebilir, üstteki <strong>ay/güneş</strong> butonuyla koyu temayı anında açıp kapatabilirsin.</div>
                 </div>
               </div>
               <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[13.5px] mt-3">Anladım, Kapat</button>
@@ -5359,6 +5405,14 @@
           const opt = Array.from(cEl.options).find(o => o.value === wanted);
           if (opt) cEl.value = wanted;
         }
+        return;
+      }
+      const hfBtn = e.target.closest('[data-hist-filter]');
+      if (hfBtn) {
+        e.preventDefault();
+        state.historyFilter = hfBtn.dataset.histFilter || 'all';
+        saveState();
+        render();
         return;
       }
       const hvBtn = e.target.closest('[data-home-view]');
