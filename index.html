@@ -1156,16 +1156,16 @@
                   showToast('Yeni talep: ' + incoming.title);
                   pushBrowserNotif('Var mı? · Yeni talep', incoming.title);
                 } else if (incoming.isMine && prevStatus === 'open' && incoming.status === 'pending_approval') {
-                  showToast('Yeni fotoğraf teklifi: ' + incoming.title + ' — Ödünçler ekranından incele!');
+                  playFeedback('alert'); showToast('Yeni fotoğraf teklifi: ' + incoming.title + ' — Ödünçler ekranından incele!');
                   pushBrowserNotif('Fotoğraf teklifi geldi', incoming.title + ' için eşya fotoğrafı gönderildi.');
                 } else if (incoming.isMine && prevStatus === 'open' && incoming.status === 'matched') {
-                  showToast('Eşleşme sağlandı: ' + incoming.title + ' — Ödünçler ekranına bak!');
+                  playFeedback('success'); showToast('Eşleşme sağlandı: ' + incoming.title + ' — Ödünçler ekranına bak!');
                   pushBrowserNotif('Eşleşme sağlandı', incoming.title + ' için buluşma açıldı.');
                 } else if (incoming.isMine && prevStatus === 'matched' && incoming.status === 'borrowed') {
-                  showToast('Alış kodu onaylandı: ' + incoming.title);
+                  playFeedback('success'); showToast('Alış kodu onaylandı: ' + incoming.title);
                 } else if (incoming.isMine && prevStatus === 'borrowed' && incoming.status === 'done') {
                   applyIncomingRatings(true);
-                  showToast('İade tamamlandı: ' + incoming.title);
+                  playFeedback('success'); showToast('İade tamamlandı: ' + incoming.title);
                 }
               } else if (payload.eventType === 'DELETE') {
                 const oldId = payload.old && payload.old.id;
@@ -1280,6 +1280,7 @@
     let pendingShelfPhoto = null;
     let pendingOfferPhoto = null;
     let pendingOfferNote = '';
+    let pendingOfferCondition = 'İyi';
 
     function compressImageFile(file, maxW = 720, quality = 0.72) {
       return new Promise((resolve, reject) => {
@@ -1639,6 +1640,12 @@
       newAccountSim: false,
       searchMode: 'requests',
       onboardingSeen: false,
+      lang: 'tr',
+      soundHapticEnabled: true,
+      notices: [
+        { id: 'notice-sample-1', tag: 'İyilik', text: "19:00'da markete çıkıyorum, ufak bir şey lazım olan yazabilir.", author: 'Mahalle Panosu', createdAt: Date.now() - 18 * 60 * 1000, isMine: false, expiresHours: 6 },
+        { id: 'notice-sample-2', tag: 'Ücretsiz', text: '3 adet temiz taşınma kolisi var, kapı önünden alabilirsiniz.', author: 'Apartman İyiliği', createdAt: Date.now() - 75 * 60 * 1000, isMine: false, expiresHours: 24 }
+      ],
       shelfItems: [],
       blockedOwners: [],
       profile: {
@@ -2099,6 +2106,183 @@
       return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     }
 
+    const V43_I18N = {
+      tr: {
+        nav_home: 'Ana',
+        nav_search: 'Ara',
+        nav_loans: 'Ödünçler',
+        nav_profile: 'Profil',
+        circle_mahalle: 'Mahalle',
+        circle_apartman: 'Apartman',
+        circle_arkadas: 'Arkadaşlar',
+        guide_inline: 'Nasıl kullanılır? · Tüm özellikler',
+        guide_short: 'Rehber',
+        board_title: 'Mahalle Panosu',
+        board_add: '+ Duyuru',
+        board_empty: 'Henüz duyuru yok. İlk iyilik notunu paylaş!',
+        cond_label: 'Eşya Durumu',
+        cond_mint: 'Sıfır Gibi',
+        cond_good: 'İyi',
+        cond_used: 'Kullanım İzi Var',
+        ask_item: 'Eşya Sor',
+        sound_title: 'Sesli & Titreşimli Uyarı',
+        sound_desc: 'Teklif, eşleşme, PIN ve iade anında kısa bip + titreşim',
+        sound_test: 'Test',
+        lang_title: 'Dil / Language',
+        lang_desc: 'Türkçe (TR) ve İngilizce (EN) arayüz geçişi',
+        dark_title: 'Karanlık Mod',
+        dark_desc: 'Akşam göz yormayan koyu tema',
+        vac_title: 'Tatil / Meşgul Modu',
+        vac_desc: 'Açıkken hazır rafındaki eşyalar "Müsait değil" görünür',
+      },
+      en: {
+        nav_home: 'Home',
+        nav_search: 'Search',
+        nav_loans: 'Loans',
+        nav_profile: 'Profile',
+        circle_mahalle: 'Neighborhood',
+        circle_apartman: 'Building',
+        circle_arkadas: 'Friends',
+        guide_inline: 'How to use · All features',
+        guide_short: 'Guide',
+        board_title: 'Community Board',
+        board_add: '+ Notice',
+        board_empty: 'No notices yet. Share the first kindness note!',
+        cond_label: 'Item Condition',
+        cond_mint: 'Like New',
+        cond_good: 'Good',
+        cond_used: 'Shows Wear',
+        ask_item: 'Ask Item',
+        sound_title: 'Sound & Haptic Alerts',
+        sound_desc: 'Soft chime + vibration on offers, matches & PINs',
+        sound_test: 'Test',
+        lang_title: 'Language / Dil',
+        lang_desc: 'Switch UI between Turkish (TR) and English (EN)',
+        dark_title: 'Dark Mode',
+        dark_desc: 'Easy-on-the-eyes dark theme for evenings',
+        vac_title: 'Vacation / Busy Mode',
+        vac_desc: 'Marks your shelf items as unavailable while on',
+      }
+    };
+
+    function tr(key) {
+      const lang = (state && state.lang === 'en') ? 'en' : 'tr';
+      return (V43_I18N[lang] && V43_I18N[lang][key]) || (V43_I18N.tr[key] || key);
+    }
+
+    function applyLanguage() {
+      const lang = (state && state.lang === 'en') ? 'en' : 'tr';
+      document.documentElement.lang = lang;
+      const navMap = { home: tr('nav_home'), search: tr('nav_search'), loans: tr('nav_loans'), profile: tr('nav_profile') };
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const key = btn.dataset.tab;
+        const labelSpan = btn.querySelector('span:not(.nav-badge)');
+        if (labelSpan && navMap[key]) labelSpan.textContent = navMap[key];
+      });
+    }
+
+    let _varmiAudioCtx = null;
+    function playFeedback(kind = 'tap') {
+      if (state && state.soundHapticEnabled === false) return;
+      try {
+        if (navigator.vibrate) {
+          if (kind === 'success') navigator.vibrate([35, 30, 75]);
+          else if (kind === 'alert') navigator.vibrate([65, 35, 65]);
+          else navigator.vibrate(18);
+        }
+      } catch (e) {}
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!_varmiAudioCtx) _varmiAudioCtx = new AC();
+        if (_varmiAudioCtx.state === 'suspended') _varmiAudioCtx.resume().catch(() => {});
+        const now = _varmiAudioCtx.currentTime;
+        const freqs = kind === 'success' ? [587.3, 880] : (kind === 'alert' ? [523.2, 415.3] : [660]);
+        freqs.forEach((f, idx) => {
+          const osc = _varmiAudioCtx.createOscillator();
+          const gain = _varmiAudioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + idx * 0.09);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.06, now + idx * 0.09 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.16);
+          osc.connect(gain);
+          gain.connect(_varmiAudioCtx.destination);
+          osc.start(now + idx * 0.09);
+          osc.stop(now + idx * 0.09 + 0.17);
+        });
+      } catch (e) {}
+    }
+
+    function parseOfferNoteMeta(rawNote) {
+      const text = String(rawNote || '').trim();
+      const m = text.match(/^\[Durum:\s*([^\]]+)\]\s*(.*)$/);
+      if (m) return { condition: m[1].trim(), note: m[2].trim() };
+      return { condition: '', note: text };
+    }
+
+    function renderOfferConditionBadge(rawNote) {
+      const meta = parseOfferNoteMeta(rawNote);
+      if (!meta.condition) return '';
+      const isMint = /sıfır|like new/i.test(meta.condition);
+      const isUsed = /iz|wear/i.test(meta.condition);
+      const cls = isMint
+        ? 'bg-[#e6f0ea] text-[#2f6f4e]'
+        : (isUsed ? 'bg-[#fef3c7] text-[#92400e]' : 'bg-[#ece8df] text-[#1c2520]');
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${cls}">${escapeHtml(meta.condition)}</span>`;
+    }
+
+    function getActiveNotices() {
+      const list = Array.isArray(state.notices) ? state.notices : [];
+      const now = Date.now();
+      return list.filter(n => {
+        const expMs = (Number(n.expiresHours) || 24) * 3600 * 1000;
+        return !n.createdAt || (now - n.createdAt) < expMs;
+      }).slice(0, 12);
+    }
+
+    function renderNoticeBoardHtml() {
+      const notices = getActiveNotices();
+      const tagColor = (tag) => {
+        if (tag === 'Ücretsiz') return 'bg-[#e6f0ea] text-[#2f6f4e]';
+        if (tag === 'Market') return 'bg-[#e0f2fe] text-[#075985]';
+        if (tag === 'Bilgi') return 'bg-[#fef3c7] text-[#92400e]';
+        return 'bg-[#f4ebe3] text-[#a8652e]';
+      };
+      return `
+        <div class="mb-3">
+          <div class="flex items-center justify-between mb-1.5 px-0.5">
+            <div class="flex items-center gap-1.5 text-[11.5px] font-extrabold text-[#1c2520]">
+              <i data-lucide="megaphone" class="w-3.5 h-3.5 text-[#a8652e]"></i>
+              <span>${escapeHtml(tr('board_title'))}</span>
+            </div>
+            <button type="button" id="open-notice-modal-btn" class="text-[11px] font-bold text-[#2f6f4e] px-2 py-0.5 rounded-full bg-[#e6f0ea] active:scale-95 transition">${escapeHtml(tr('board_add'))}</button>
+          </div>
+          ${notices.length === 0 ? `
+            <div class="card px-3 py-2 text-[11.5px] text-[#66706a]">${escapeHtml(tr('board_empty'))}</div>
+          ` : `
+            <div class="chip-scroll pb-0.5">
+              ${notices.map(n => `
+                <div class="card px-3 py-2 min-w-[215px] max-w-[250px] flex-shrink-0 flex flex-col justify-between gap-1.5">
+                  <div class="flex items-center justify-between gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold ${tagColor(n.tag)}">${escapeHtml(n.tag || 'İyilik')}</span>
+                    <button type="button" data-delete-notice="${escapeHtml(n.id)}" class="text-[#9aa39d] hover:text-[#b42318] p-0.5" title="Kaldır" aria-label="Duyuruyu kaldır">
+                      <i data-lucide="x" class="w-3 h-3"></i>
+                    </button>
+                  </div>
+                  <div class="text-[11.5px] text-[#1c2520] leading-snug line-clamp-2">${escapeHtml(n.text)}</div>
+                  <div class="text-[10px] text-[#66706a] flex items-center justify-between">
+                    <span class="truncate">${escapeHtml(n.author || 'Komşu')}</span>
+                    <span>${Number(n.expiresHours) || 24} sa</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
     function showToast(message) {
       const root = document.getElementById('toast-root');
       root.innerHTML = `
@@ -2255,9 +2439,12 @@
             <button id="header-dark-mode-btn" type="button" class="w-9 h-9 rounded-full bg-white border border-black/10 flex items-center justify-center text-[#1c2520]" title="${state.darkMode ? 'Açık temaya geç' : 'Koyu temaya geç'}" aria-label="Karanlık mod">
               <i data-lucide="${state.darkMode ? 'sun' : 'moon'}" class="w-4 h-4 ${state.darkMode ? 'text-[#d99b26]' : 'text-[#2f6f4e]'}"></i>
             </button>
-            <button id="open-guide-btn" type="button" class="h-9 px-2.5 rounded-full bg-white border border-black/10 inline-flex items-center justify-center gap-1 text-[#1c2520]" title="Nasıl kullanılır?" aria-label="Nasıl kullanılır rehberi">
+            <button id="header-lang-btn" type="button" class="h-9 px-2 rounded-full bg-white border border-black/10 inline-flex items-center justify-center text-[10.5px] font-extrabold text-[#2f6f4e]" title="Dil değiştir / Switch language" aria-label="Dil değiştir">
+              ${state.lang === 'en' ? 'EN' : 'TR'}
+            </button>
+            <button id="open-guide-btn" type="button" class="h-9 px-2.5 rounded-full bg-white border border-black/10 inline-flex items-center justify-center gap-1 text-[#1c2520]" title="${escapeHtml(tr('guide_short'))}" aria-label="Nasıl kullanılır rehberi">
               <i data-lucide="help-circle" class="w-4 h-4 text-[#2f6f4e]"></i>
-              <span class="text-[10.5px] font-bold hidden sm:inline">Rehber</span>
+              <span class="text-[10.5px] font-bold hidden sm:inline">${escapeHtml(tr('guide_short'))}</span>
             </button>
           </div>
         </header>
@@ -2265,18 +2452,19 @@
         <div class="flex items-center justify-end -mt-1 mb-2">
           <button type="button" data-open-guide-inline="1" class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2f6f4e]">
             <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
-            <span>Nasıl kullanılır? · Tüm özellikler</span>
+            <span>${escapeHtml(tr('guide_inline'))}</span>
           </button>
         </div>
 
         ${getDueSoonBannerHtml()}
+        ${renderNoticeBoardHtml()}
         <!-- Circle Segmented Switcher -->
         <div class="grid grid-cols-3 gap-1 p-1 bg-[#ece8df] rounded-2xl mb-3">
           ${CIRCLES.map(c => {
             const active = state.activeCircle === c.id;
             return `
               <button type="button" data-circle="${escapeHtml(c.id)}" class="py-1.5 rounded-xl text-[12.5px] font-semibold transition ${active ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">
-                ${escapeHtml(c.label)}
+                ${escapeHtml(tr('circle_' + c.id) || c.label)}
               </button>
             `;
           }).join('')}
@@ -2548,7 +2736,7 @@
                         <span class="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-black/65 text-white text-[10.5px] font-semibold">Büyütmek için dokun</span>
                       </button>
                     ` : ''}
-                    ${item.offerNote ? `<div class="bg-[#f7f5f0] rounded-xl px-3 py-2 text-[12px] text-[#1c2520]"><strong>Not:</strong> ${escapeHtml(item.offerNote)}</div>` : ''}
+                    ${item.offerNote ? (() => { const m = parseOfferNoteMeta(item.offerNote); return `<div class="bg-[#f7f5f0] rounded-xl px-3 py-2 text-[12px] text-[#1c2520] flex flex-wrap items-center gap-1.5">${renderOfferConditionBadge(item.offerNote)}${m.note ? `<span><strong>Not:</strong> ${escapeHtml(m.note)}</span>` : ''}</div>`; })() : ''}
                     ${item.isMine ? `
                       <div class="grid grid-cols-2 gap-2 pt-1">
                         <button type="button" data-reject-offer="${escapeHtml(item.id)}" class="btn-soft py-2.5 text-[12.5px] text-[#b42318]">Uygun Değil</button>
@@ -2967,8 +3155,8 @@
         <!-- Karanlık Mod Anahtarı -->
         <div class="card p-3.5 mt-3 flex items-center justify-between gap-2.5">
           <div>
-            <div class="text-[13px] font-bold text-[#1c2520]">Karanlık Mod</div>
-            <div class="text-[11px] text-[#66706a]">Akşam göz yormayan koyu tema</div>
+            <div class="text-[13px] font-bold text-[#1c2520]">${escapeHtml(tr('dark_title'))}</div>
+            <div class="text-[11px] text-[#66706a]">${escapeHtml(tr('dark_desc'))}</div>
           </div>
           <button id="toggle-dark-mode-btn" type="button" class="w-11 h-6 rounded-full p-0.5 flex-shrink-0 transition ${state.darkMode ? 'bg-[#2f6f4e]' : 'bg-[#d5d1c8]'}">
             <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.darkMode ? 'translate-x-5' : 'translate-x-0'}"></div>
@@ -2978,11 +3166,36 @@
         <!-- Tatil / Meşgul Modu Anahtarı -->
         <div class="card p-3.5 mt-3 flex items-center justify-between gap-2.5">
           <div>
-            <div class="text-[13px] font-bold text-[#1c2520]">Tatil / Meşgul Modu</div>
-            <div class="text-[11px] text-[#66706a]">Açıkken hazır rafındaki eşyalar "Müsait değil" görünür</div>
+            <div class="text-[13px] font-bold text-[#1c2520]">${escapeHtml(tr('vac_title'))}</div>
+            <div class="text-[11px] text-[#66706a]">${escapeHtml(tr('vac_desc'))}</div>
           </div>
           <button id="toggle-vacation-btn" type="button" class="w-11 h-6 rounded-full p-0.5 flex-shrink-0 transition ${state.vacationMode ? 'bg-[#a8652e]' : 'bg-[#d5d1c8]'}">
             <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.vacationMode ? 'translate-x-5' : 'translate-x-0'}"></div>
+          </button>
+        </div>
+
+        <!-- Sesli & Titreşimli Uyarı Anahtarı -->
+        <div class="card p-3.5 mt-3 flex items-center justify-between gap-2.5">
+          <div class="min-w-0">
+            <div class="text-[13px] font-bold text-[#1c2520]">${escapeHtml(tr('sound_title'))}</div>
+            <div class="text-[11px] text-[#66706a]">${escapeHtml(tr('sound_desc'))}</div>
+          </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <button id="test-sound-btn" type="button" class="px-2.5 py-1 rounded-full bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-bold">${escapeHtml(tr('sound_test'))}</button>
+            <button id="toggle-sound-btn" type="button" class="w-11 h-6 rounded-full p-0.5 flex-shrink-0 transition ${state.soundHapticEnabled !== false ? 'bg-[#2f6f4e]' : 'bg-[#d5d1c8]'}">
+              <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.soundHapticEnabled !== false ? 'translate-x-5' : 'translate-x-0'}"></div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Dil Seçimi Anahtarı (TR / EN) -->
+        <div class="card p-3.5 mt-3 flex items-center justify-between gap-2.5">
+          <div>
+            <div class="text-[13px] font-bold text-[#1c2520]">${escapeHtml(tr('lang_title'))}</div>
+            <div class="text-[11px] text-[#66706a]">${escapeHtml(tr('lang_desc'))}</div>
+          </div>
+          <button id="toggle-lang-btn" type="button" class="px-3 py-1.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e] text-[12px] font-extrabold flex-shrink-0">
+            ${state.lang === 'en' ? 'EN → TR' : 'TR → EN'}
           </button>
         </div>
 
@@ -3267,7 +3480,7 @@
                       <span class="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-black/65 text-white text-[10.5px] font-semibold">Büyütmek için dokun</span>
                     </button>
                   ` : ''}
-                  ${item.offerNote ? `<div class="text-[12px] text-[#525b55]"><strong>Not:</strong> ${escapeHtml(item.offerNote)}</div>` : ''}
+                  ${item.offerNote ? (() => { const m = parseOfferNoteMeta(item.offerNote); return `<div class="text-[12px] text-[#525b55] flex flex-wrap items-center gap-1.5">${renderOfferConditionBadge(item.offerNote)}${m.note ? `<span><strong>Not:</strong> ${escapeHtml(m.note)}</span>` : ''}</div>`; })() : ''}
                 </div>
               ` : ''}
 
@@ -3351,6 +3564,20 @@
                 </div>
 
                 <div>
+                  <div class="text-[12px] font-bold text-[#1c2520] mb-1.5">${escapeHtml(tr('cond_label'))}</div>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    ${[
+                      { id: 'Sıfır Gibi', label: tr('cond_mint') },
+                      { id: 'İyi', label: tr('cond_good') },
+                      { id: 'Kullanım İzi Var', label: tr('cond_used') }
+                    ].map(opt => {
+                      const active = pendingOfferCondition === opt.id;
+                      return `<button type="button" data-offer-condition="${escapeHtml(opt.id)}" class="py-2 px-1.5 rounded-xl text-[11px] font-bold border transition ${active ? 'bg-[#2f6f4e] text-white border-[#2f6f4e]' : 'bg-[#f7f5f0] text-[#1c2520] border-black/10'}">${escapeHtml(opt.label)}</button>`;
+                    }).join('')}
+                  </div>
+                </div>
+
+                <div>
                   <label for="offer-note-input" class="text-[12px] font-bold text-[#1c2520] block mb-1">Kısa Not (İsteğe bağlı)</label>
                   <textarea id="offer-note-input" rows="2" maxlength="140" placeholder="Örn: Yıldız uçlu, şarjı dolu, temiz durumda..." class="w-full bg-[#f7f5f0] border border-black/10 rounded-xl px-3 py-2 text-[13px] focus:outline-none focus:border-[#2f6f4e]">${escapeHtml(pendingOfferNote)}</textarea>
                   <div class="chip-scroll mt-1.5">
@@ -3361,6 +3588,47 @@
                 <button id="submit-offer-btn" type="button" class="btn-primary w-full py-3.5 text-[14.5px] ${!pendingOfferPhoto ? 'opacity-60' : ''}">
                   ${pendingOfferPhoto ? 'Fotoğrafı Gönder & Bende Var De' : 'Önce Fotoğraf Seç (Zorunlu)'}
                 </button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (activeModal.type === 'notice') {
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h2 class="text-[17px] font-extrabold">${escapeHtml(tr('board_title'))}</h2>
+                  <p class="text-[11.5px] text-[#66706a]">Ödünç dışı mahalle notu veya iyilik paylaş.</p>
+                </div>
+                <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="space-y-3">
+                <div>
+                  <label class="text-[12px] font-bold text-[#1c2520] block mb-1">Kategori</label>
+                  <select id="notice-tag-input" class="w-full bg-[#f7f5f0] border border-black/10 rounded-xl px-3 py-2.5 text-[13px] font-semibold">
+                    <option value="İyilik">İyilik</option>
+                    <option value="Ücretsiz">Ücretsiz</option>
+                    <option value="Market">Market / Alışveriş</option>
+                    <option value="Bilgi">Bilgi</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-[12px] font-bold text-[#1c2520] block mb-1">Kısa Duyuru</label>
+                  <textarea id="notice-text-input" rows="3" maxlength="160" placeholder="Örn: 19:00'da markete gidiyorum, lazım bir şey varsa yazabilirsin." class="w-full bg-[#f7f5f0] border border-black/10 rounded-xl px-3 py-2.5 text-[13px] focus:outline-none focus:border-[#2f6f4e]"></textarea>
+                </div>
+                <div>
+                  <label class="text-[12px] font-bold text-[#1c2520] block mb-1">Geçerlilik Süresi</label>
+                  <select id="notice-expiry-input" class="w-full bg-[#f7f5f0] border border-black/10 rounded-xl px-3 py-2.5 text-[13px] font-semibold">
+                    <option value="6">6 saat</option>
+                    <option value="12">12 saat</option>
+                    <option value="24" selected>24 saat</option>
+                  </select>
+                </div>
+                <button id="submit-notice-btn" type="button" class="btn-primary w-full py-3.5 text-[14px]">Panoda Paylaş</button>
               </div>
             </div>
           </div>
@@ -3400,7 +3668,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v42)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v43)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -3435,6 +3703,10 @@
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">7. Gerçekçi Tasarruf, Rozetler &amp; Karanlık Mod</div>
                   <div class="text-[#66706a]">Tasarruf hesabı eşyanın türüne göre (vida ~25 ₺, matkap ~1.200 ₺ gibi) yapılır. <strong>Profil → Ödünç Geçmişim</strong>den <strong>Aldıklarım / Verdiklerim</strong> filtreleyebilir, <strong>Yardımsever Komşular</strong> tablosunu görebilirsin. İadeye 30 dk kala üstte uyarı şeridi ve <strong>Yoldayım</strong> butonu çıkar; <strong>+ Eşya Sor</strong>da favori buluşma noktaları ve teşekkür etiketleri hazırdır.</div>
+                </div>
+                <div class="card p-3">
+                  <div class="font-bold text-[#1c2520] mb-0.5">8. Mahalle Panosu, Eşya Durumu, Ses/Titreşim &amp; TR/EN</div>
+                  <div class="text-[#66706a]">Ana sayfadaki <strong>Mahalle Panosu</strong>ndan ödünç dışı iyilik/duyuru paylaşabilir, teklif verirken eşya durumunu (<strong>Sıfır Gibi / İyi / Kullanım İzi Var</strong>) seçebilir, <strong>Profil</strong>den sesli/titreşimli uyarıyı test edebilir ve üstteki <strong>TR / EN</strong> butonuyla arayüz dilini anında değiştirebilirsin.</div>
                 </div>
               </div>
               <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[13.5px] mt-3">Anladım, Kapat</button>
@@ -4118,16 +4390,20 @@
             return;
           }
           const noteEl = document.getElementById('offer-note-input');
-          const note = noteEl ? noteEl.value.trim() : '';
+          const rawNote = noteEl ? noteEl.value.trim() : '';
+          const condTag = pendingOfferCondition ? '[Durum: ' + pendingOfferCondition + ']' : '';
+          const note = rawNote ? (condTag ? condTag + ' ' + rawNote : rawNote) : condTag;
           item.status = 'pending_approval';
           item.offerPhotoUrl = pendingOfferPhoto;
           item.offerNote = note;
+          playFeedback('success');
           item.offerBy = state.profile.name || 'Komşu';
           item.offerById = currentUser ? currentUser.id : null;
           updateRequestDb(item);
           saveState();
           pendingOfferPhoto = null;
           pendingOfferNote = '';
+          pendingOfferCondition = 'İyi';
           activeModal = null;
           state.activeTab = 'loans';
           render();
@@ -4244,7 +4520,7 @@
           saveState();
           activeModal = null;
           render();
-          showToast('Alış onaylandı · İade kodun hazır: ' + item.returnPin);
+          playFeedback('success'); showToast('Alış onaylandı · İade kodun hazır: ' + item.returnPin);
         });
       }
 
@@ -5209,6 +5485,7 @@
     function render() {
       const content = document.getElementById('app-content');
       applyDarkMode();
+      applyLanguage();
       if (state.activeTab === 'home') {
         content.innerHTML = renderHome();
         if (state.homeView === 'map') {
@@ -5556,7 +5833,7 @@
           updateRequestDb(item);
           saveState();
           render();
-          showToast('Karşı tarafa "Yoldayım" mesajı iletildi!');
+          playFeedback('tap'); showToast('Karşı tarafa "Yoldayım" mesajı iletildi!');
         }
         return;
       }
@@ -5592,6 +5869,91 @@
         e.stopPropagation();
         activeModal = { type: 'pinQr', pin: qrBtn.dataset.showPinQr, title: qrBtn.dataset.qrTitle };
         renderModal();
+        return;
+      }
+      const langBtn = e.target.closest('#header-lang-btn, #toggle-lang-btn');
+      if (langBtn) {
+        e.preventDefault();
+        state.lang = state.lang === 'en' ? 'tr' : 'en';
+        saveState();
+        playFeedback('tap');
+        render();
+        showToast(state.lang === 'en' ? 'Language switched to English (EN)' : 'Dil Türkçe (TR) olarak ayarlandı');
+        return;
+      }
+      const soundToggle = e.target.closest('#toggle-sound-btn');
+      if (soundToggle) {
+        e.preventDefault();
+        state.soundHapticEnabled = state.soundHapticEnabled === false ? true : false;
+        saveState();
+        if (state.soundHapticEnabled) playFeedback('success');
+        render();
+        showToast(state.soundHapticEnabled ? 'Sesli ve titreşimli uyarılar açıldı.' : 'Sesli ve titreşimli uyarılar kapatıldı.');
+        return;
+      }
+      const soundTest = e.target.closest('#test-sound-btn');
+      if (soundTest) {
+        e.preventDefault();
+        const prev = state.soundHapticEnabled;
+        state.soundHapticEnabled = true;
+        playFeedback('success');
+        state.soundHapticEnabled = prev;
+        showToast('Test uyarısı çalındı (bip + titreşim).');
+        return;
+      }
+      const condBtn = e.target.closest('[data-offer-condition]');
+      if (condBtn) {
+        e.preventDefault();
+        pendingOfferCondition = condBtn.dataset.offerCondition || 'İyi';
+        playFeedback('tap');
+        const noteEl = document.getElementById('offer-note-input');
+        if (noteEl) pendingOfferNote = noteEl.value;
+        renderModal();
+        return;
+      }
+      const openNoticeBtn = e.target.closest('#open-notice-modal-btn');
+      if (openNoticeBtn) {
+        e.preventDefault();
+        activeModal = { type: 'notice' };
+        renderModal();
+        return;
+      }
+      const submitNoticeBtn = e.target.closest('#submit-notice-btn');
+      if (submitNoticeBtn) {
+        e.preventDefault();
+        const tagEl = document.getElementById('notice-tag-input');
+        const textEl = document.getElementById('notice-text-input');
+        const expEl = document.getElementById('notice-expiry-input');
+        const txt = textEl ? textEl.value.trim() : '';
+        if (!txt) {
+          showToast('Lütfen kısa bir duyuru metni yaz.');
+          return;
+        }
+        if (!Array.isArray(state.notices)) state.notices = [];
+        state.notices.unshift({
+          id: 'notice-' + Date.now(),
+          tag: tagEl ? tagEl.value : 'İyilik',
+          text: txt,
+          author: (state.profile && state.profile.name) || 'Komşu',
+          createdAt: Date.now(),
+          isMine: true,
+          expiresHours: expEl ? Number(expEl.value) || 24 : 24
+        });
+        saveState();
+        playFeedback('success');
+        activeModal = null;
+        render();
+        showToast('Duyurun mahalle panosuna eklendi!');
+        return;
+      }
+      const delNoticeBtn = e.target.closest('[data-delete-notice]');
+      if (delNoticeBtn) {
+        e.preventDefault();
+        const nid = delNoticeBtn.dataset.deleteNotice;
+        state.notices = (Array.isArray(state.notices) ? state.notices : []).filter(n => n.id !== nid);
+        saveState();
+        render();
+        showToast('Duyuru panodan kaldırıldı.');
         return;
       }
       const vacBtn = e.target.closest('#toggle-vacation-btn');
