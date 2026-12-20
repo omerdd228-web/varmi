@@ -1381,24 +1381,34 @@
 
     function getAutoViolationStats() {
       const disputeFromNeighbors = new Set();
-      const filedAgainstNeighbors = new Set();
+      const appealedDisputesFiled = new Set();
+      let totalLoansAsLender = 0;
       try {
         (state.requests || []).forEach(r => {
-          if (!r || !Array.isArray(r.messages)) return;
-          r.messages.forEach(m => {
+          if (!r) return;
+          const msgs = Array.isArray(r.messages) ? r.messages : [];
+          const hasAppeal = msgs.some(m => m && m.isAppeal);
+          if (!r.isMine && (r.status === 'borrowed' || r.status === 'done')) {
+            totalLoansAsLender += 1;
+          }
+          msgs.forEach(m => {
             if (!m || m.sender !== 'system' || !m.isDisputeStrike) return;
             if (r.isMine) {
               disputeFromNeighbors.add(String(m.byId || r.offerById || r.offerBy || r.id));
-            } else {
-              filedAgainstNeighbors.add(String(r.ownerId || r.owner || r.id));
+            } else if (hasAppeal) {
+              // Count as potential false-dispute ONLY if the borrower explicitly appealed
+              appealedDisputesFiled.add(String(r.ownerId || r.owner || r.id));
             }
           });
         });
       } catch (e) {}
       const incomingUnique = disputeFromNeighbors.size + Number((state.profile && state.profile.strikes) || 0);
-      const filedUnique = filedAgainstNeighbors.size;
+      const appealedCount = appealedDisputesFiled.size;
+      const ratio = totalLoansAsLender > 0 ? (appealedCount / totalLoansAsLender) : 0;
+      // Only penalize the reporter when >= 2 appealed disputes AND >= 60% ratio (avoids punishing unlucky lenders)
+      const filedUnique = (appealedCount >= 2 && ratio >= 0.6) ? appealedCount : 0;
       const effective = Math.max(incomingUnique, filedUnique);
-      return { incomingUnique, filedUnique, effective };
+      return { incomingUnique, filedUnique, appealedCount, ratio, effective };
     }
 
     function getStrikeCount() {
