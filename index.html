@@ -1153,7 +1153,7 @@
                 saveState();
                 render();
                 if (isBrandNew && !incoming.isMine) {
-                  showToast('Yeni talep: ' + incoming.title);
+                  checkWatchAlertsForItem(incoming); showToast('Yeni talep: ' + incoming.title);
                   pushBrowserNotif('Var mı? · Yeni talep', incoming.title);
                 } else if (incoming.isMine && prevStatus === 'open' && incoming.status === 'pending_approval') {
                   playFeedback('alert'); showToast('Yeni fotoğraf teklifi: ' + incoming.title + ' — Ödünçler ekranından incele!');
@@ -1281,6 +1281,8 @@
     let pendingOfferPhoto = null;
     let pendingOfferNote = '';
     let pendingOfferCondition = 'İyi';
+    let pendingMeetingHintPhoto = null;
+    let createCatUserPicked = false;
 
     function compressImageFile(file, maxW = 720, quality = 0.72) {
       return new Promise((resolve, reject) => {
@@ -1642,6 +1644,7 @@
       onboardingSeen: false,
       lang: 'tr',
       soundHapticEnabled: true,
+      watchAlerts: [],
       notices: [
         { id: 'notice-sample-1', tag: 'İyilik', text: "19:00'da markete çıkıyorum, ufak bir şey lazım olan yazabilir.", author: 'Mahalle Panosu', createdAt: Date.now() - 18 * 60 * 1000, isMine: false, expiresHours: 6 },
         { id: 'notice-sample-2', tag: 'Ücretsiz', text: '3 adet temiz taşınma kolisi var, kapı önünden alabilirsiniz.', author: 'Apartman İyiliği', createdAt: Date.now() - 75 * 60 * 1000, isMine: false, expiresHours: 24 }
@@ -2179,6 +2182,9 @@
         const labelSpan = btn.querySelector('span:not(.nav-badge)');
         if (labelSpan && navMap[key]) labelSpan.textContent = navMap[key];
       });
+      if (lang === 'en') {
+        requestAnimationFrame(() => applyFullPageTranslation(document.body));
+      }
     }
 
     let _varmiAudioCtx = null;
@@ -2241,6 +2247,450 @@
       }).slice(0, 12);
     }
 
+    function suggestCategoryForTitle(rawTitle) {
+      const t = String(rawTitle || '').toLowerCase();
+      if (!t || t.length < 2) return null;
+      const rules = [
+        { cat: 'Alet', keys: ['matkap', 'vida', 'tornavida', 'pense', 'çekiç', 'anahtar', 'tester', 'silikon', 'dübel', 'metre', 'alyans', 'tamir', 'lehim', 'kargaburun', 'ingiliz'] },
+        { cat: 'Mutfak', keys: ['mikser', 'blender', 'tencere', 'tava', 'kettle', 'su ısıtıcı', 'kahve', 'cezve', 'fırın', 'rende', 'kepçe', 'tabak', 'bardak', 'süzgeç', 'kavanoz', 'kek kalıbı', 'termo'] },
+        { cat: 'Elektronik', keys: ['şarj', 'kablo', 'powerbank', 'adaptör', 'priz', 'uzatma', 'kulaklık', 'hoparlör', 'hdmi', 'usb', 'type-c', 'mouse', 'klavye', 'modem', 'pil', 'lamba', 'fener'] },
+        { cat: 'Kamp', keys: ['çadır', 'uyku tulumu', 'mat', 'kamp', 'sandalye', 'termos', 'ızgara', 'mangal', 'buzluk', 'ocak', 'balta', 'pusula'] },
+        { cat: 'Ev', keys: ['merdiven', 'ütü', 'süpürge', 'paspas', 'askı', 'koli', 'valiz', 'bavul', 'yatak', 'yastık', 'battaniye', 'kurutmalık', 'kov', 'temizlik', 'deterjan', 'çamaşır', 'kurutma', 'saç kurutma'] },
+        { cat: 'Kırtasiye', keys: ['kalem', 'makas', 'bant', 'zımba', 'defter', 'kağıt', 'dosya', 'cetvel', 'yapıştırıcı', 'silgi', 'boyama', 'zarf'] }
+      ];
+      for (const r of rules) {
+        if (r.keys.some(k => t.includes(k))) return r.cat;
+      }
+      return null;
+    }
+
+    function updateSmartCategoryUI() {
+      const tEl = document.getElementById('new-title');
+      const cEl = document.getElementById('new-category');
+      const badgeEl = document.getElementById('smart-cat-suggestion');
+      if (!tEl || !badgeEl) return;
+      const val = tEl.value.trim();
+      const suggested = suggestCategoryForTitle(val);
+      if (!suggested) {
+        badgeEl.classList.add('hidden');
+        badgeEl.innerHTML = '';
+        return;
+      }
+      if (!createCatUserPicked && cEl) {
+        const opt = Array.from(cEl.options).find(o => o.value === suggested);
+        if (opt) cEl.value = suggested;
+      }
+      const est = typeof estimateItemSavings === 'function' ? estimateItemSavings(val, suggested) : 250;
+      const estTxt = Number(est || 0).toLocaleString('tr-TR') + ' ₺';
+      const label = state.lang === 'en'
+        ? `Suggested: ${suggested} · ~${estTxt} est. savings`
+        : `Önerilen: ${suggested} · ~${estTxt} tahmini tasarruf`;
+      badgeEl.classList.remove('hidden');
+      badgeEl.innerHTML = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-bold">✨ ${escapeHtml(label)}</span>`;
+    }
+
+    function checkWatchAlertsForItem(item) {
+      if (!item || !item.title || !Array.isArray(state.watchAlerts) || state.watchAlerts.length === 0) return;
+      const titleLow = String(item.title).toLowerCase();
+      for (const wa of state.watchAlerts) {
+        const qLow = String(wa.query || '').trim().toLowerCase();
+        if (qLow && titleLow.includes(qLow)) {
+          playFeedback('alert');
+          showToast(state.lang === 'en'
+            ? `Match found for "${wa.query}": ${item.title}!`
+            : `"${wa.query}" alarmın eşleşti: ${item.title}!`);
+          break;
+        }
+      }
+    }
+
+    function buildWeeklyShareText() {
+      const st = getImpactStats();
+      const name = (state.profile && state.profile.name) || 'Komşu';
+      const savings = Number(st.estSavings || 0).toLocaleString('tr-TR');
+      if (state.lang === 'en') {
+        return `My Var mı? Neighborhood Impact\n${name} · ${st.done} completed shares · ~${savings} ₺ estimated savings · ${st.active} active exchanges.\nBorrow smart, share safe!`;
+      }
+      return `Var mı? Haftalık İyilik & Tasarruf Özetim\n${name} · ${st.done} tamamlanan paylaşım · ~${savings} ₺ tahmini tasarruf · ${st.active} aktif işlem.\nGüvenle ödünç al, mahallenle paylaş!`;
+    }
+
+    function downloadWeeklyCardPng() {
+      const st = getImpactStats();
+      const canvas = document.createElement('canvas');
+      canvas.width = 900;
+      canvas.height = 1120;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 900, 1120);
+      grad.addColorStop(0, '#1d392d');
+      grad.addColorStop(1, '#2f6f4e');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 900, 1120);
+
+      ctx.fillStyle = 'rgba(127, 209, 164, 0.10)';
+      ctx.beginPath();
+      ctx.arc(760, 180, 220, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#7fd1a4';
+      ctx.font = 'bold 42px system-ui, -apple-system, sans-serif';
+      ctx.fillText('Var mı?', 70, 120);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.font = '600 26px system-ui, -apple-system, sans-serif';
+      ctx.fillText(state.lang === 'en' ? 'Weekly Neighborhood Impact Card' : 'Haftalık İyilik & Tasarruf Kartı', 70, 168);
+
+      const uname = (state.profile && state.profile.name) || 'Komşu';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 54px system-ui, -apple-system, sans-serif';
+      ctx.fillText(uname, 70, 290);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(70, 350, 760, 230, 32) : ctx.rect(70, 350, 760, 230);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(255,255,255,0.78)';
+      ctx.font = '600 28px system-ui, -apple-system, sans-serif';
+      ctx.fillText(state.lang === 'en' ? 'Estimated Savings' : 'Tahmini Tasarruf', 110, 425);
+
+      ctx.fillStyle = '#7fd1a4';
+      ctx.font = '800 84px system-ui, -apple-system, sans-serif';
+      ctx.fillText(Number(st.estSavings || 0).toLocaleString('tr-TR') + ' ₺', 110, 525);
+
+      const boxes = [
+        { label: state.lang === 'en' ? 'Completed Shares' : 'Tamamlanan Paylaşım', val: String(st.done || 0), x: 70 },
+        { label: state.lang === 'en' ? 'Active Exchanges' : 'Aktif İşlem', val: String(st.active || 0), x: 470 }
+      ];
+      boxes.forEach(b => {
+        ctx.fillStyle = 'rgba(255,255,255,0.10)';
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(b.x, 620, 360, 190, 28) : ctx.rect(b.x, 620, 360, 190);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 66px system-ui, -apple-system, sans-serif';
+        ctx.fillText(b.val, b.x + 36, 710);
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.font = '600 24px system-ui, -apple-system, sans-serif';
+        ctx.fillText(b.label, b.x + 36, 765);
+      });
+
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.font = '600 24px system-ui, -apple-system, sans-serif';
+      ctx.fillText(state.lang === 'en' ? 'Safety-first neighborhood borrowing' : 'Güvenlik öncelikli mahalle paylaşım ağı', 70, 990);
+      ctx.fillStyle = '#7fd1a4';
+      ctx.font = '700 24px system-ui, -apple-system, sans-serif';
+      ctx.fillText('omerdd228-web.github.io/varmi', 70, 1035);
+
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'varmi-haftalik-ozet.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      playFeedback('success');
+      showToast(state.lang === 'en' ? 'Weekly card saved as PNG!' : 'Haftalık özet kartı PNG olarak indirildi!');
+    }
+
+    const FULL_EN_EXACT = {
+      'Ana': 'Home',
+      'Ara': 'Search',
+      'Ödünçler': 'Loans',
+      'Profil': 'Profile',
+      'Mahalle': 'Neighborhood',
+      'Apartman': 'Building',
+      'Arkadaşlar': 'Friends',
+      'Tümü': 'All',
+      'Alet': 'Tools',
+      'Mutfak': 'Kitchen',
+      'Elektronik': 'Electronics',
+      'Ev': 'Home',
+      'Kamp': 'Camping',
+      'Kırtasiye': 'Stationery',
+      'Temizlik': 'Cleaning',
+      'Diğer': 'Other',
+      'En yeni': 'Newest',
+      'En yakın': 'Nearest',
+      'Süre (kısa)': 'Shortest',
+      'Güvenilir': 'Trusted',
+      'Acil': 'Urgent',
+      'Fotoğraflı': 'With Photo',
+      'Liste': 'List',
+      'Harita': 'Map',
+      'Eşya Sor': 'Ask Item',
+      '+ Eşya Sor': '+ Ask Item',
+      'Bende var': 'I have it',
+      'İncele': 'Review',
+      'Detay': 'Details',
+      'Kapat': 'Close',
+      'İptal': 'Cancel',
+      'Kaydet': 'Save',
+      'Sil': 'Delete',
+      'Kaldır': 'Remove',
+      'Ekle': 'Add',
+      'Değiştir': 'Change',
+      'Düzenle': 'Edit',
+      'Gönder': 'Send',
+      'Paylaş': 'Share',
+      'Kopyala': 'Copy',
+      'İndir': 'Download',
+      'Test': 'Test',
+      'Rehber': 'Guide',
+      'Aktif': 'Active',
+      'Kapalı': 'Off',
+      'Müsait': 'Available',
+      'Müsait değil': 'Unavailable',
+      'Ödünçte': 'Borrowed',
+      'Şu an ödünçte': 'Currently borrowed',
+      'Tamamlanan': 'Completed',
+      'Tamamlananlar': 'Completed',
+      'Bekleyenler': 'Pending',
+      'Aldıklarım': 'Borrowed',
+      'Verdiklerim': 'Lent',
+      'Canlı özet': 'Live summary',
+      'Tahmini tasarruf': 'Estimated savings',
+      'Seviye ilerlemesi': 'Level progress',
+      'Eşya Ara': 'Search Items',
+      'Açık Talepler': 'Open Requests',
+      'Hazır Eşya Rafı': 'Ready Shelf',
+      'Mesafe Sınırı': 'Distance Limit',
+      'Sadece acil talepler': 'Urgent requests only',
+      'Sadece fotoğraflı': 'With photo only',
+      'Güvenlik Kalkanı': 'Safety Shield',
+      'Acil Durum Kişisi': 'Emergency Contact',
+      'Henüz eklenmedi': 'Not added yet',
+      'Karanlık Mod': 'Dark Mode',
+      'Akşam göz yormayan koyu tema': 'Easy-on-the-eyes dark theme for evenings',
+      'Tatil / Meşgul Modu': 'Vacation / Busy Mode',
+      'Açıkken hazır rafındaki eşyalar "Müsait değil" görünür': 'Marks your shelf items as unavailable while on',
+      'Sesli & Titreşimli Uyarı': 'Sound & Haptic Alerts',
+      'Teklif, eşleşme, PIN ve iade anında kısa bip + titreşim': 'Soft chime + vibration on offers, matches & PINs',
+      'Dil / Language': 'Language / Dil',
+      'Türkçe (TR) ve İngilizce (EN) arayüz geçişi': 'Switch UI between Turkish (TR) and English (EN)',
+      'Paylaşım Etkim': 'My Sharing Impact',
+      'Ödünç Geçmişim': 'My Borrowing History',
+      'Yardımsever Komşular': 'Helpful Neighbors',
+      'Kazanılan Rozetler': 'Earned Badges',
+      'Engellenen Komşular': 'Blocked Neighbors',
+      'Çıkış Yap': 'Log Out',
+      'Verilerimi İndir': 'Download My Data',
+      'Hesabımı Sil': 'Delete My Account',
+      'Verileri Sil': 'Delete Data',
+      'Nasıl Kullanılır?': 'How to Use',
+      'Nasıl kullanılır? · Tüm özellikler': 'How to use · All features',
+      'Anladım, Kapat': 'Got It, Close',
+      'Mahalle Panosu': 'Community Board',
+      '+ Duyuru': '+ Notice',
+      'Panoda Paylaş': 'Post to Board',
+      'Kategori': 'Category',
+      'Kısa Duyuru': 'Short Notice',
+      'Geçerlilik Süresi': 'Duration',
+      'İyilik': 'Kindness',
+      'Ücretsiz': 'Free',
+      'Market': 'Grocery Run',
+      'Market / Alışveriş': 'Grocery / Errands',
+      'Bilgi': 'Info',
+      '6 saat': '6 hours',
+      '12 saat': '12 hours',
+      '24 saat': '24 hours',
+      'Eşya Durumu': 'Item Condition',
+      'Sıfır Gibi': 'Like New',
+      'İyi': 'Good',
+      'Kullanım İzi Var': 'Shows Wear',
+      'Ne lazım?': 'What do you need?',
+      'Ne kadar süre?': 'How long?',
+      'Güvenli buluşma noktası': 'Safe meeting point',
+      'Haritada Buluşma Noktası Seç': 'Pick Meeting Point on Map',
+      'Konumumu Kullan': 'Use My Location',
+      'Nokta tarifi (isteğe bağlı)': 'Spot hint (optional)',
+      'Kısa not (isteğe bağlı)': 'Short note (optional)',
+      'Kısa Not (İsteğe bağlı)': 'Short Note (Optional)',
+      'Acil lazım': 'Urgent',
+      'Teşekkür / Karşılıklı İyilik (isteğe bağlı)': 'Kindness / Appreciation (optional)',
+      'Paket / Çoklu İhtiyaç Listesi': 'Bundle / Multi-Item Presets',
+      'Buluşma Noktası Fotoğraf İpucu (isteğe bağlı)': 'Meeting Spot Photo Hint (optional)',
+      'Nokta Fotoğrafı Ekle': 'Add Spot Photo',
+      'Fotoğraf Değiştir': 'Change Photo',
+      'Haftalık Özet Kartım': 'My Weekly Summary Card',
+      'Haftalık Kartı Gör & Paylaş': 'View & Share Weekly Card',
+      'Bulunca Haber Ver': 'Notify When Found',
+      'Aktif Arama Alarmları': 'Active Search Alarms',
+      'Fotoğraf Çek veya Galeriden Seç': 'Take Photo or Choose from Gallery',
+      'Önce Fotoğraf Seç (Zorunlu)': 'Select Photo First (Required)',
+      'Fotoğrafı Gönder & Bende Var De': 'Send Photo & Offer Item',
+      'Onayla & Eşleş': 'Approve & Match',
+      'Uygun Değil': 'Not Suitable',
+      'Teklifi Geri Çek': 'Withdraw Offer',
+      'Veriş Kodu': 'Handover PIN',
+      'İade Kodu': 'Return PIN',
+      'Teslim Kodu': 'Handover Code',
+      'Alış Kodu Gir & Kapat': 'Enter Return PIN & Complete',
+      'Yol Tarifi': 'Directions',
+      'Yoldayım': "I'm on my way",
+      'Mesaj': 'Message',
+      'Sohbet': 'Chat',
+      'Bildirimler': 'Notifications',
+      'Giriş Yap': 'Log In',
+      'Kayıt Ol': 'Sign Up',
+      'Şifremi Unuttum': 'Forgot Password',
+      'Atla': 'Skip',
+      'Devam': 'Next',
+      'Başla': 'Get Started',
+      'Şarjı/pili dolu': 'Fully charged',
+      'Nazik kullan lütfen': 'Please handle with care',
+      'Temiz iade et': 'Return clean',
+      'Yedek uç/parça var': 'Includes spare parts',
+      'Çay/kahve ısmarlarım': 'Coffee/tea is on me',
+      'Bir dahakine ben yardım ederim': "I'll help next time",
+      'Tatlı ikram edebilirim': 'Happy to share a treat',
+      'Teşekkürler': 'Thank you',
+      'Ev Tamir Seti': 'Home Repair Kit',
+      'Kamp Seti': 'Camping Kit',
+      'Temizlik Seti': 'Cleaning Kit',
+      'Matkap': 'Drill',
+      'Tornavida': 'Screwdriver',
+      'Merdiven': 'Ladder',
+      'Pense': 'Pliers',
+      'Şarj Aleti': 'Charger',
+      'Ütü': 'Iron',
+      'Çadır': 'Tent',
+      'Gece Güvenlik Kısıtlaması Aktif': 'Night Safety Lock Active',
+      'Uyuşmuyor / Hasar Var · Tekrar Fotoğraf İste': 'Mismatch / Damage · Request New Photo',
+      'Fotoğrafım Doğru · İtiraz Et': 'My Photo Is Accurate · Appeal',
+      'Tekrar Ödünç Sor': 'Ask Again',
+      'Tekrar Sor': 'Ask Again',
+      'Senin': 'Yours',
+      'Görsel İndir (PNG)': 'Download Image (PNG)',
+      'Metni Paylaş / Kopyala': 'Share / Copy Text',
+    };
+
+    const FULL_EN_PHRASES = [
+      ['Açık talepleri veya komşuların hazır rafını incele', "Browse open requests or neighbors' ready shelves"],
+      ['Ödünç dışı mahalle notu veya iyilik paylaş.', 'Share a neighborhood note or act of kindness.'],
+      ['Henüz duyuru yok. İlk iyilik notunu paylaş!', 'No notices yet. Share the first kindness note!'],
+      ['22:00–09:00 arası açık mahalle eşleşmesi otomatik kilitlenir. Sabah 09:00\'da tekrar açılır.', 'Open neighborhood matching locks automatically from 22:00 to 09:00 and reopens at 09:00.'],
+      ['Gece modu planlandı — 22:00\'de otomatik kilitlenir, 09:00\'da açılır', 'Auto night mode scheduled — locks at 22:00, reopens at 09:00'],
+      ['Mahalle modunda yalnızca kamusal ve aydınlık noktalar seçilebilir.', 'Only public, well-lit meeting spots are allowed in Neighborhood mode.'],
+      ['Kapalı çevre modundasın, ev içine girmeden teslim önerilir.', 'In private circle mode, handover outside the home is recommended.'],
+      ['Haritaya dokunarak gerçek buluşma noktasını işaretle.', 'Tap the map to pin the exact meeting spot.'],
+      ['Vida, uç, boyut veya model net görünsün', 'Show size, tips, or model clearly'],
+      ['Karşı tarafa QR kodu göster veya 4 haneli kodu söyle.', 'Show the QR code or share the 4-digit PIN.'],
+      ['Örn: 19:00\'da markete gidiyorum, lazım bir şey varsa yazabilirsin.', 'e.g., Going to the market at 7 PM, message me if you need anything.'],
+      ['Örn: Şarjlı vidalama, termos, merdiven...', 'e.g., Cordless drill, thermos, ladder...'],
+      ['Örn: Eczane tabelasının altı, sağdaki bank...', 'e.g., Bench on the right, under the pharmacy sign...'],
+      ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
+      ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
+      ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
+      ['Var mı? güncel özellik rehberi (v44)', 'Var mı? complete feature guide (v44)'],
+      ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
+      ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
+      ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
+      ['4. Güvenlik Kalkanı & 4 Haneli Kodlar', '4. Safety Shield & 4-Digit PINs'],
+      ['5. Adil Otomatik İhlal & İtiraz Sistemi', '5. Fair Auto Violation & Appeal System'],
+      ['6. Hazır Raf, Harita, Sesli Arama & Favoriler', '6. Ready Shelf, Map, Voice Search & Favorites'],
+      ['7. Gerçekçi Tasarruf, Rozetler & Karanlık Mod', '7. Smart Savings, Badges & Dark Mode'],
+      ['8. Mahalle Panosu, Eşya Durumu, Ses/Titreşim & TR/EN', '8. Community Board, Condition, Sound/Haptics & TR/EN'],
+      ['9. Haftalık Kart, Arama Alarmı, Buluşma Foto & Akıllı Kategori', '9. Weekly Card, Watch Alerts, Spot Photo & Smart Category'],
+      ['Ana sayfadaki + Eşya Sor butonuna bas; istersen + Matkap, + Merdiven gibi hızlı şablonlarla 2 saniyede talep aç.', 'Tap + Ask Item on Home, or use quick templates like + Drill and + Ladder to post in seconds.'],
+      ['Bende var diyen kişi önce eşyanın fotoğrafını gönderir. İsteyen kişi inceleyip onaylayınca eşleşme başlar. İade ederken de fotoğraf zorunludur; iki fotoğraf yan yana kıyaslanır ve dokununca uygulama içinde büyür.', 'The lender sends a photo first. Matching starts after requester approval. Return photos are also required, compared side by side, and zoomable in-app.'],
+      ['Açık taleplerde evini gizlemek için ~135–180 m kaydırılmış yaklaşık bölge görünür; yol tarifi sadece onaydan sonra açılır. Gece modu açıldığında sistem 22:00\'de otomatik kilitlenir, 09:00\'da otomatik açılır.', 'Open requests show an approximate area offset by ~135–180 m for privacy; directions unlock only after approval. Night mode locks automatically at 22:00 and reopens at 09:00.'],
+      ['Teslimde Veriş Kodu, iadede İade Kodu veya yanındaki QR kodu kullanılır. Paket talepler, Tatil/Meşgul Modu, kullanım ipucu çipleri, 10 dk check-in sayacı ve 112 Acil butonu hep hazırdır.', 'Use Handover PIN, Return PIN, or QR code at exchange. Bundle presets, Vacation/Busy Mode, usage tip chips, 10-min check-in timer, and 112 Emergency button are built in.'],
+      ['Tek bir kişinin bildirimi kimseyi kapattırmaz; 3 farklı komşudan gelen uyuşmazlıkta hesap otomatik askıya alınır ve cihaz kilitlenir. Fotoğrafım Doğru · İtiraz Et butonu ve %60 oran kuralı asılsız şikâyetleri önler.', 'One person cannot ban you; 3 unique neighbors are required for automatic suspension. The Appeal button and 60% ratio rule guard against false reports.'],
+      ['Ana sayfada Liste ↔ Harita geçişi ve hızlı filtreler (Acil, Fotoğraflı), Aramada mikrofonla sesli arama ve rafta otomatik Müsait / Ödünçte durumu vardır. Favoriler ve Tamamlananlardan tek tıkla tekrar ödünç sorabilirsin.', 'Switch List ↔ Map, filter Urgent/With Photo, use voice search, and see live Available/Borrowed shelf status. Re-request from Favorites or Completed in one tap.'],
+      ['Tasarruf hesabı eşyanın türüne göre (vida ~25 ₺, matkap ~1.200 ₺ gibi) yapılır. Profil → Ödünç Geçmişimden Aldıklarım / Verdiklerim filtreleyebilir, Yardımsever Komşular tablosunu görebilirsin. İadeye 30 dk kala üstte uyarı şeridi ve Yoldayım butonu çıkar; + Eşya Sorda favori buluşma noktaları ve teşekkür etiketleri hazırdır.', 'Savings adapt to the item type (e.g., screw ~25 ₺, drill ~1,200 ₺). Filter Borrowed/Lent history, view Helpful Neighbors leaderboard, get 30-min return banners with "On my way", and use saved spots & kindness chips.'],
+      ['Ana sayfadaki Mahalle Panosundan ödünç dışı iyilik/duyuru paylaşabilir, teklif verirken eşya durumunu (Sıfır Gibi / İyi / Kullanım İzi Var) seçebilir, Profilden sesli/titreşimli uyarıyı test edebilir ve üstteki TR / EN butonuyla arayüz dilini anında değiştirebilirsin.', 'Post non-borrowing kindness notes on the Community Board, pick item condition (Like New / Good / Shows Wear), test sound & haptics in Profile, and toggle TR / EN anytime.'],
+      ['Profilden paylaşılabilir Haftalık İyilik & Tasarruf Kartını PNG indirebilir, Aramada Bulunca Haber Ver alarmı kurabilir, + Eşya Sorda buluşma noktası fotoğraf ipucu ekleyebilir ve akıllı kategori önerisini kullanabilirsin.', 'Download a shareable Weekly Impact PNG card from Profile, set Notify When Found search alerts, attach meeting-spot photo hints, and use automatic category suggestions.'],
+      [' · Bulunca Haber Ver', ' · Notify When Found'],
+      [' dk önce', 'm ago'],
+      [' sa önce', 'h ago'],
+      ['Az önce', 'Just now'],
+      [' sonuç', ' results'],
+      ['Önerilen: ', 'Suggested: '],
+      ['tahmini tasarruf', 'est. savings'],
+      ['tasarruf', 'saved'],
+      [' sa', 'h'],
+      ['dk', 'min'],
+      ['Duyurun mahalle panosuna eklendi!', 'Your notice was posted to the Community Board!'],
+      ['Duyuru panodan kaldırıldı.', 'Notice removed from the board.'],
+      ['Sesli ve titreşimli uyarılar açıldı.', 'Sound and haptic alerts enabled.'],
+      ['Sesli ve titreşimli uyarılar kapatıldı.', 'Sound and haptic alerts muted.'],
+      ['Test uyarısı çalındı (bip + titreşim).', 'Test alert played (chime + vibrate).'],
+      ['Tatil/meşgul modu açıldı — rafın geçici olarak kapatıldı.', 'Vacation/busy mode enabled — your shelf is paused.'],
+      ['Tatil modu kapatıldı — rafın tekrar müsait.', 'Vacation mode disabled — your shelf is available again.'],
+      ['Güvenli noktalı talebin paylaşıldı', 'Your request with a safe meeting spot is live'],
+      ['Fotoğraf gönderildi! Karşı tarafın onayı bekleniyor.', 'Photo sent! Waiting for requester approval.'],
+      ['Fotoğraf onaylandı! Güvenlik kalkanı ve 10 dk check-in açıldı.', 'Photo approved! Safety Shield and 10-min check-in active.'],
+      ['Karşı tarafa "Yoldayım" mesajı iletildi!', '"On my way" message sent!'],
+      ['Favorilere eklendi', 'Added to favorites'],
+      ['Favorilerden çıkarıldı', 'Removed from favorites'],
+      ['Buluşma noktası fotoğraf ipucu', 'Meeting spot photo hint'],
+      ['Haftalık özet kartı PNG olarak indirildi!', 'Weekly card saved as PNG!'],
+      ['Arama alarmı kuruldu!', 'Search alert set!'],
+      ['Arama alarmı silindi.', 'Search alert removed.'],
+      ['Metin panoya kopyalandı!', 'Copied to clipboard!'],
+      ['Fotoğraf eklendi', 'Photo added'],
+      ['Fotoğraf hazırlanıyor...', 'Preparing photo...'],
+      ['İyi', 'Good'],
+      ['Not:', 'Note:'],
+      ['Açık', 'Open'],
+      ['Eşleşti', 'Matched'],
+      ['Yeni Komşu', 'New Neighbor'],
+      ['Yeni Hesap', 'New Account'],
+      ['Güvenilir Komşu', 'Trusted Neighbor'],
+      ['Onaylı Komşu', 'Verified Neighbor'],
+    ];
+
+    function translateTextStr(str) {
+      if (!str || typeof str !== 'string') return str;
+      const trimmed = str.trim();
+      if (!trimmed) return str;
+      if (FULL_EN_EXACT[trimmed]) {
+        return str.replace(trimmed, FULL_EN_EXACT[trimmed]);
+      }
+      let out = str;
+      for (const [trS, enS] of FULL_EN_PHRASES) {
+        if (out.includes(trS)) out = out.split(trS).join(enS);
+      }
+      return out;
+    }
+
+    function applyFullPageTranslation(rootEl) {
+      if (!state || state.lang !== 'en') return;
+      const root = rootEl || document.body;
+      if (!root) return;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          const p = node.parentElement;
+          if (!p) return NodeFilter.FILTER_REJECT;
+          const tag = p.tagName;
+          if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      let n;
+      while ((n = walker.nextNode())) {
+        const nextVal = translateTextStr(n.nodeValue);
+        if (nextVal !== n.nodeValue) n.nodeValue = nextVal;
+      }
+      root.querySelectorAll('input[placeholder], textarea[placeholder], [title], [aria-label]').forEach(el => {
+        if (el.hasAttribute('placeholder')) {
+          const v = el.getAttribute('placeholder');
+          const nv = translateTextStr(v);
+          if (nv !== v) el.setAttribute('placeholder', nv);
+        }
+        if (el.hasAttribute('title')) {
+          const v = el.getAttribute('title');
+          const nv = translateTextStr(v);
+          if (nv !== v) el.setAttribute('title', nv);
+        }
+        if (el.hasAttribute('aria-label')) {
+          const v = el.getAttribute('aria-label');
+          const nv = translateTextStr(v);
+          if (nv !== v) el.setAttribute('aria-label', nv);
+        }
+      });
+    }
+
     function renderNoticeBoardHtml() {
       const notices = getActiveNotices();
       const tagColor = (tag) => {
@@ -2285,10 +2735,11 @@
 
     function showToast(message) {
       const root = document.getElementById('toast-root');
+      const finalMsg = (state && state.lang === 'en') ? translateTextStr(message) : message;
       root.innerHTML = `
         <div class="toast-bar" role="status">
           <i data-lucide="shield-check" class="w-4 h-4 text-[#7fd1a4] flex-shrink-0"></i>
-          <span>${escapeHtml(message)}</span>
+          <span>${escapeHtml(finalMsg)}</span>
         </div>
       `;
       lucide.createIcons({ nodes: [root] });
@@ -2623,6 +3074,34 @@
             <i data-lucide="mic" class="w-4 h-4"></i>
           </button>
         </div>
+
+        ${(() => {
+          const alerts = Array.isArray(state.watchAlerts) ? state.watchAlerts : [];
+          const qTrim = state.searchQuery.trim();
+          const already = qTrim && alerts.some(a => a.query.toLowerCase() === qTrim.toLowerCase());
+          if (!qTrim && alerts.length === 0) return '';
+          return `
+            <div class="mt-2 space-y-1.5">
+              ${qTrim && !already ? `
+                <button id="add-watch-alert-btn" type="button" data-watch-query="${escapeHtml(qTrim)}" class="w-full py-2 px-3 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] text-[12px] font-bold inline-flex items-center justify-center gap-1.5 active:scale-[0.99] transition">
+                  <i data-lucide="bell-plus" class="w-3.5 h-3.5"></i>
+                  <span>"${escapeHtml(qTrim)}" · Bulunca Haber Ver</span>
+                </button>
+              ` : ''}
+              ${alerts.length > 0 ? `
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${alerts.map(a => `
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#f4ebe3] text-[#a8652e] text-[10.5px] font-bold">
+                      <i data-lucide="bell" class="w-3 h-3"></i>
+                      <span>${escapeHtml(a.query)}</span>
+                      <button type="button" data-del-watch="${escapeHtml(a.id)}" class="ml-0.5 opacity-75 hover:opacity-100" aria-label="Kaldır">×</button>
+                    </span>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        })()}
 
         <div class="chip-scroll mt-2.5">
           ${CATEGORIES.map(cat => {
@@ -3058,6 +3537,10 @@
                   <div class="h-full rounded-full bg-[#2f6f4e] transition-all" style="width:${st.progressPct}%"></div>
                 </div>
               </div>
+              <button id="open-weekly-card-btn" type="button" class="w-full py-2.5 rounded-xl bg-[#1d392d] text-white text-[12px] font-bold inline-flex items-center justify-center gap-1.5 active:scale-[0.99] transition">
+                <i data-lucide="share-2" class="w-3.5 h-3.5 text-[#7fd1a4]"></i>
+                <span>Haftalık Kartı Gör & Paylaş</span>
+              </button>
             </div>
           `;
         })()}
@@ -3592,6 +4075,47 @@
             </div>
           </div>
         `;
+      } else if (activeModal.type === 'weeklyCard') {
+        const st = getImpactStats();
+        const uname = (state.profile && state.profile.name) || 'Komşu';
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-[17px] font-extrabold">Haftalık Özet Kartım</h2>
+                <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="rounded-3xl p-5 text-white shadow-lg" style="background:linear-gradient(135deg,#1d392d,#2f6f4e);">
+                <div class="flex items-center justify-between">
+                  <span class="text-[14px] font-extrabold text-[#7fd1a4]">Var mı?</span>
+                  <span class="text-[10.5px] text-white/75 font-semibold">Canlı özet</span>
+                </div>
+                <div class="text-[22px] font-extrabold mt-2">${escapeHtml(uname)}</div>
+                <div class="mt-4 rounded-2xl bg-white/10 p-3.5">
+                  <div class="text-[11px] text-white/75">Tahmini tasarruf</div>
+                  <div class="text-[28px] font-extrabold text-[#7fd1a4] leading-tight">${Number(st.estSavings || 0).toLocaleString('tr-TR')} ₺</div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5 mt-2.5">
+                  <div class="rounded-2xl bg-white/10 p-3">
+                    <div class="text-[20px] font-extrabold">${st.done}</div>
+                    <div class="text-[10.5px] text-white/75">Tamamlanan</div>
+                  </div>
+                  <div class="rounded-2xl bg-white/10 p-3">
+                    <div class="text-[20px] font-extrabold">${st.active}</div>
+                    <div class="text-[10.5px] text-white/75">Aktif</div>
+                  </div>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2 mt-4">
+                <button id="download-weekly-png-btn" type="button" class="btn-primary py-3 text-[12.5px]">Görsel İndir (PNG)</button>
+                <button id="share-weekly-text-btn" type="button" class="btn-soft py-3 text-[12.5px]">Metni Paylaş / Kopyala</button>
+              </div>
+            </div>
+          </div>
+        `;
       } else if (activeModal.type === 'notice') {
         root.innerHTML = `
           <div class="sheet-backdrop" data-close-modal="backdrop">
@@ -3668,7 +4192,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v43)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v44)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -3707,6 +4231,10 @@
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">8. Mahalle Panosu, Eşya Durumu, Ses/Titreşim &amp; TR/EN</div>
                   <div class="text-[#66706a]">Ana sayfadaki <strong>Mahalle Panosu</strong>ndan ödünç dışı iyilik/duyuru paylaşabilir, teklif verirken eşya durumunu (<strong>Sıfır Gibi / İyi / Kullanım İzi Var</strong>) seçebilir, <strong>Profil</strong>den sesli/titreşimli uyarıyı test edebilir ve üstteki <strong>TR / EN</strong> butonuyla arayüz dilini anında değiştirebilirsin.</div>
+                </div>
+                <div class="card p-3">
+                  <div class="font-bold text-[#1c2520] mb-0.5">9. Haftalık Kart, Arama Alarmı, Buluşma Foto &amp; Akıllı Kategori</div>
+                  <div class="text-[#66706a]">Profilden paylaşılabilir <strong>Haftalık İyilik &amp; Tasarruf Kartı</strong>nı PNG indirebilir, Aramada <strong>Bulunca Haber Ver</strong> alarmı kurabilir, <strong>+ Eşya Sor</strong>da buluşma noktası fotoğraf ipucu ekleyebilir ve akıllı kategori önerisini kullanabilirsin.</div>
                 </div>
               </div>
               <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[13.5px] mt-3">Anladım, Kapat</button>
@@ -3977,6 +4505,7 @@
                 <div>
                   <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Ne lazım?</label>
                   <input id="new-title" type="text" required maxlength="40" value="${escapeHtml(activeModal.prefillTitle || '')}" placeholder="Örn: Şarjlı vidalama, termos, merdiven..." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
+                  <div id="smart-cat-suggestion" class="hidden mt-1.5"></div>
                   <div class="chip-scroll mt-2">
                     ${[
                       { t: 'Matkap', c: 'Alet' },
@@ -4035,6 +4564,15 @@
                   <input id="new-hint" type="text" maxlength="70" placeholder="Örn: Eczane tabelasının altı, sağdaki bank..." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2 text-[13px] focus:outline-none focus:border-[#2f6f4e]" />
                   <div class="chip-scroll mt-2">
                     ${getFavoritePoints().map(fp => `<button type="button" data-fav-point="${escapeHtml(fp.point)}" data-fav-hint="${escapeHtml(fp.hint || '')}" class="px-2.5 py-1 rounded-full bg-[#f7f5f0] border border-black/10 text-[#1c2520] text-[10.5px] font-semibold flex-shrink-0">★ ${escapeHtml(fp.point)}</button>`).join('')}
+                  </div>
+                  <div class="mt-2">
+                    <label class="block text-[11.5px] font-semibold text-[#525b55] mb-1">Buluşma Noktası Fotoğraf İpucu (isteğe bağlı)</label>
+                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] text-[11.5px] font-bold cursor-pointer">
+                      <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                      <span>${pendingMeetingHintPhoto ? 'Fotoğraf Değiştir' : 'Nokta Fotoğrafı Ekle'}</span>
+                      <input id="meeting-hint-photo-input" type="file" accept="image/*" class="hidden" />
+                    </label>
+                    <div id="meeting-hint-photo-preview" class="mt-1.5">${pendingMeetingHintPhoto ? `<div class="relative inline-block"><img src="${escapeHtml(pendingMeetingHintPhoto)}" class="w-16 h-16 rounded-xl object-cover border border-black/10" /><button id="clear-meeting-hint-photo" type="button" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#b42318] text-white text-[10px] font-bold">×</button></div>` : ''}</div>
                   </div>
                 </div>
                 <div>
@@ -4172,6 +4710,7 @@
         setTimeout(() => initCreateMap(), 60);
       }
       bindModalEvents();
+      if (state && state.lang === 'en') applyFullPageTranslation(document.getElementById('modal-root'));
     }
 
     function sendLoanMessage(id, text) {
@@ -4675,7 +5214,7 @@
             status: 'open',
             ownerId: currentUser ? currentUser.id : null,
             isMine: true,
-            messages: [],
+            messages: pendingMeetingHintPhoto ? [{ sender: 'me', text: 'Buluşma noktası fotoğraf ipucu', photoUrl: pendingMeetingHintPhoto, isMeetingHint: true }] : [],
             checkinEndsAt: null,
             sharedWithContact: false
           };
@@ -4686,6 +5225,8 @@
           state.selectedCategory = 'Tümü';
           state.activeTab = 'home';
           saveState();
+          pendingMeetingHintPhoto = null;
+          createCatUserPicked = false;
           activeModal = null;
           render();
           showToast('Güvenli noktalı talebin paylaşıldı');
@@ -5871,6 +6412,66 @@
         renderModal();
         return;
       }
+      const weeklyBtn = e.target.closest('#open-weekly-card-btn');
+      if (weeklyBtn) {
+        e.preventDefault();
+        activeModal = { type: 'weeklyCard' };
+        renderModal();
+        return;
+      }
+      const dlPngBtn = e.target.closest('#download-weekly-png-btn');
+      if (dlPngBtn) {
+        e.preventDefault();
+        downloadWeeklyCardPng();
+        return;
+      }
+      const shareTxtBtn = e.target.closest('#share-weekly-text-btn');
+      if (shareTxtBtn) {
+        e.preventDefault();
+        const txt = buildWeeklyShareText();
+        if (navigator.share) {
+          navigator.share({ title: 'Var mı?', text: txt }).catch(() => {});
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(() => showToast('Metin panoya kopyalandı!')).catch(() => {});
+        } else {
+          showToast(txt);
+        }
+        return;
+      }
+      const addWatchBtn = e.target.closest('#add-watch-alert-btn');
+      if (addWatchBtn) {
+        e.preventDefault();
+        const q = (addWatchBtn.dataset.watchQuery || '').trim();
+        if (q) {
+          if (!Array.isArray(state.watchAlerts)) state.watchAlerts = [];
+          if (!state.watchAlerts.some(a => a.query.toLowerCase() === q.toLowerCase())) {
+            state.watchAlerts.unshift({ id: 'wa-' + Date.now(), query: q, createdAt: Date.now() });
+            saveState();
+            playFeedback('success');
+            render();
+            showToast('Arama alarmı kuruldu!');
+          }
+        }
+        return;
+      }
+      const delWatchBtn = e.target.closest('[data-del-watch]');
+      if (delWatchBtn) {
+        e.preventDefault();
+        const wid = delWatchBtn.dataset.delWatch;
+        state.watchAlerts = (Array.isArray(state.watchAlerts) ? state.watchAlerts : []).filter(a => a.id !== wid);
+        saveState();
+        render();
+        showToast('Arama alarmı silindi.');
+        return;
+      }
+      const clrHintBtn = e.target.closest('#clear-meeting-hint-photo');
+      if (clrHintBtn) {
+        e.preventDefault();
+        pendingMeetingHintPhoto = null;
+        const prev = document.getElementById('meeting-hint-photo-preview');
+        if (prev) prev.innerHTML = '';
+        return;
+      }
       const langBtn = e.target.closest('#header-lang-btn, #toggle-lang-btn');
       if (langBtn) {
         e.preventDefault();
@@ -6029,6 +6630,33 @@
         showToast(nowLocked ? 'Saat 22:00 — Gece güvenlik kilidi otomatik açıldı.' : 'Saat 09:00 — Uygulama tekrar eşleşmeye açıldı.');
       }
     }, 30000);
+    document.addEventListener('input', (e) => {
+      if (e.target && e.target.id === 'new-title') {
+        updateSmartCategoryUI();
+      }
+    });
+
+    document.addEventListener('change', async (e) => {
+      if (e.target && e.target.id === 'new-category') {
+        createCatUserPicked = true;
+      }
+      if (e.target && e.target.id === 'meeting-hint-photo-input') {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        showToast('Fotoğraf hazırlanıyor...');
+        try {
+          pendingMeetingHintPhoto = await uploadItemPhoto(file, 'hint');
+          const prev = document.getElementById('meeting-hint-photo-preview');
+          if (prev) {
+            prev.innerHTML = `<div class="relative inline-block"><img src="${escapeHtml(pendingMeetingHintPhoto)}" class="w-16 h-16 rounded-xl object-cover border border-black/10" /><button id="clear-meeting-hint-photo" type="button" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#b42318] text-white text-[10px] font-bold">×</button></div>`;
+          }
+          playFeedback('tap');
+          showToast('Fotoğraf eklendi');
+        } catch (err) {
+          showToast('Fotoğraf eklenemedi');
+        }
+      }
+    });
   </script>
 </body>
 </html>
