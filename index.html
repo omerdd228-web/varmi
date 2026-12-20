@@ -1660,6 +1660,8 @@
       createDraft: null,
       favoriteNeighbors: [],
       archivedNotices: [],
+      recentSearches: [],
+      snoozeUntil: 0,
       returnChecks: {},
       books: [
         { id: 'book-1', title: 'Saatleri Ayarlama Enstitüsü', author: 'Ahmet Hamdi Tanpınar', genre: 'Roman', status: 'Müsait', isMine: false },
@@ -2208,8 +2210,16 @@
     }
 
     let _varmiAudioCtx = null;
+    function pushRecentSearch(term) {
+      const clean = String(term || '').trim();
+      if (!clean || clean.length < 2) return;
+      if (!Array.isArray(state.recentSearches)) state.recentSearches = [];
+      state.recentSearches = [clean, ...state.recentSearches.filter(x => String(x).toLowerCase() !== clean.toLowerCase())].slice(0, 5);
+    }
+
     function playFeedback(kind = 'tap') {
       if (state && state.soundHapticEnabled === false) return;
+      if (state && state.snoozeUntil && Date.now() < Number(state.snoozeUntil)) return;
       try {
         if (navigator.vibrate) {
           if (kind === 'success') navigator.vibrate([35, 30, 75]);
@@ -2993,6 +3003,11 @@
       'Favori Komşulara Ekle': 'Add to Favorite Neighbors',
       '🗂 Duyuru Arşivi': '🗂 Notice Archive',
       'Yeniden Aç': 'Repost',
+      'Son:': 'Recent:',
+      'Temizle': 'Clear',
+      '2 Saat Sessize Al': 'Mute 2 Hours',
+      'Sesi Aç': 'Unmute',
+      '✨ Bu Sürümde Ne Yeni? (v53)': "✨ What's New (v53)",
     };
 
     const FULL_EN_PHRASES = [
@@ -3012,7 +3027,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v52)', 'Var mı? complete feature guide (v52)'],
+      ['Var mı? güncel özellik rehberi (v53)', 'Var mı? complete feature guide (v53)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -3071,6 +3086,10 @@
       ['Favori komşulardan çıkarıldı.', 'Removed from favorite neighbors.'],
       ['Duyuru yeniden yayınlandı!', 'Notice reposted!'],
       ['17. En Çok Arananlar, Favori Komşular, Depozito Yok & Arşiv', '17. Top Requested, Favorite Neighbors, Free Badge & Archive'],
+      ['Toplantı/ders için geçici sustur', 'Temporarily mute alerts for meetings/class'],
+      ['Uyarılar 2 saat sessize alındı.', 'Alerts muted for 2 hours.'],
+      ['Uyarı sesi tekrar açıldı.', 'Alerts unmuted.'],
+      ['Arama geçmişi temizlendi.', 'Search history cleared.'],
       [' dk önce', 'm ago'],
       [' sa önce', 'h ago'],
       ['Az önce', 'Just now'],
@@ -3600,6 +3619,18 @@
                   `).join('')}
                 </div>
               ` : ''}
+            </div>
+          `;
+        })()}
+
+        ${(() => {
+          const rs = Array.isArray(state.recentSearches) ? state.recentSearches : [];
+          if (!rs.length) return '';
+          return `
+            <div class="mt-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <span class="text-[10.5px] font-bold text-[#66706a] flex-shrink-0">Son:</span>
+              ${rs.map(term => `<button type="button" data-quick-search="${escapeHtml(term)}" class="px-2.5 py-0.5 rounded-full bg-[#ece8df] text-[#1c2520] text-[10.5px] font-semibold flex-shrink-0">${escapeHtml(term)}</button>`).join('')}
+              <button type="button" id="clear-recent-searches-btn" class="text-[10.5px] font-bold text-[#b42318] px-1.5 flex-shrink-0">Temizle</button>
             </div>
           `;
         })()}
@@ -4197,6 +4228,23 @@
             </button>
           </div>
         </div>
+
+        <!-- 2 Saatlik Rahatsız Etme (Sessiz Mod) -->
+        ${(() => {
+          const until = Number(state.snoozeUntil || 0);
+          const active = until > Date.now();
+          const minsLeft = active ? Math.max(1, Math.ceil((until - Date.now()) / 60000)) : 0;
+          return `
+            <div class="card px-3.5 py-2.5 mt-2 flex items-center justify-between gap-2">
+              <div class="text-[11.5px] font-semibold text-[#1c2520]">
+                ${active ? `🔕 Sessizde · kalan ~${minsLeft} dk` : '🔔 Toplantı/ders için geçici sustur'}
+              </div>
+              <button id="snooze-alerts-btn" type="button" class="px-2.5 py-1 rounded-full text-[10.5px] font-bold flex-shrink-0 ${active ? 'bg-[#fef3f2] text-[#b42318]' : 'bg-[#e6f0ea] text-[#2f6f4e]'}">
+                ${active ? 'Sesi Aç' : '2 Saat Sessize Al'}
+              </button>
+            </div>
+          `;
+        })()}
 
         <!-- Dil Seçimi Anahtarı (TR / EN) -->
         <div class="card p-3.5 mt-3 flex items-center justify-between gap-2.5">
@@ -4897,7 +4945,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v52)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v53)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -4905,6 +4953,10 @@
                 </button>
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
+                <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
+                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v53)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Son Aramalarım:</strong> Ara sekmesinde son 5 aramana tek dokunuşla dön.<br>• <strong>2 Saat Sessize Al:</strong> Uyarıları geçici sustur (Rahatsız Etme).<br>• <strong>Yenilikler Kutusu:</strong> Her güncellemede özet hep en üstte.</div>
+                </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
                   <div class="text-[#66706a]">Ana sayfadaki <strong>+ Eşya Sor</strong> butonuna bas; istersen <strong>+ Matkap, + Merdiven</strong> gibi hızlı şablonlarla 2 saniyede talep aç.</div>
@@ -7413,10 +7465,38 @@
         render();
         return;
       }
+      const snzBtn = e.target.closest('#snooze-alerts-btn');
+      if (snzBtn) {
+        e.preventDefault();
+        const active = Number(state.snoozeUntil || 0) > Date.now();
+        if (active) {
+          state.snoozeUntil = 0;
+          saveState();
+          playFeedback('tap');
+          render();
+          showToast('Uyarı sesi tekrar açıldı.');
+        } else {
+          state.snoozeUntil = Date.now() + 2 * 60 * 60 * 1000;
+          saveState();
+          render();
+          showToast('Uyarılar 2 saat sessize alındı.');
+        }
+        return;
+      }
+      const clrRecBtn = e.target.closest('#clear-recent-searches-btn');
+      if (clrRecBtn) {
+        e.preventDefault();
+        state.recentSearches = [];
+        saveState();
+        render();
+        showToast('Arama geçmişi temizlendi.');
+        return;
+      }
       const qsBtn = e.target.closest('[data-quick-search]');
       if (qsBtn) {
         e.preventDefault();
         state.searchQuery = qsBtn.dataset.quickSearch || '';
+        pushRecentSearch(state.searchQuery);
         state.activeTab = 'search';
         saveState();
         render();
@@ -7782,6 +7862,13 @@
     });
 
     document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target && e.target.id === 'search-input') {
+        const val = e.target.value.trim();
+        if (val) {
+          pushRecentSearch(val);
+          saveState();
+        }
+      }
       if (e.key === 'Escape' && lightboxOpen) closeLightbox(false);
     });
 
