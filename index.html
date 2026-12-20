@@ -359,6 +359,12 @@
     }
 
     body.dark-mode { background: #111714 !important; color: #e8eee9 !important; }
+    body.large-text-mode { font-size: 112%; }
+    body.large-text-mode .text-\[11px\], body.large-text-mode .text-\[11\.5px\] { font-size: 13px !important; }
+    body.large-text-mode .text-\[12px\], body.large-text-mode .text-\[12\.5px\] { font-size: 14px !important; }
+    body.large-text-mode .text-\[13px\], body.large-text-mode .text-\[13\.5px\] { font-size: 15px !important; }
+    body.large-text-mode .text-\[10\.5px\], body.large-text-mode .text-\[10px\] { font-size: 12px !important; }
+
     body.dark-mode #app-shell, body.dark-mode #app-content { background: #111714 !important; color: #e8eee9 !important; }
     body.dark-mode .card { background: #1a231e !important; border-color: rgba(255,255,255,0.08) !important; color: #e8eee9 !important; }
     body.dark-mode .nav-bar { background: rgba(20,27,23,0.96) !important; border-top-color: rgba(255,255,255,0.09) !important; }
@@ -1395,7 +1401,8 @@
       try { localStorage.setItem(DEVICE_BAN_KEY, '1'); } catch (e) {}
     }
 
-    function applyDarkMode() {
+    function applyLargeTextMode() { document.body.classList.toggle('large-text-mode', Boolean(state && state.largeText)); }
+    function applyDarkMode() { applyLargeTextMode();
       try { document.body.classList.toggle('dark-mode', Boolean(state.darkMode)); } catch (e) {}
     }
 
@@ -1649,6 +1656,12 @@
       noticeFilter: 'all',
       neighborSkills: [],
       weeklyPoll: { myVote: '', counts: { Alet: 4, Ev: 2, Mutfak: 1, Kamp: 2 } },
+      largeText: false,
+      returnChecks: {},
+      books: [
+        { id: 'book-1', title: 'Saatleri Ayarlama Enstitüsü', author: 'Ahmet Hamdi Tanpınar', genre: 'Roman', status: 'Müsait', isMine: false },
+        { id: 'book-2', title: 'Atomik Alışkanlıklar', author: 'James Clear', genre: 'Kişisel Gelişim', status: 'Müsait', isMine: false }
+      ],
       notices: [
         { id: 'notice-sample-1', tag: 'İyilik', text: "19:00'da markete çıkıyorum, ufak bir şey lazım olan yazabilir.", author: 'Mahalle Panosu', createdAt: Date.now() - 18 * 60 * 1000, isMine: false, expiresHours: 6 },
         { id: 'notice-sample-2', tag: 'Ücretsiz', text: '3 adet temiz taşınma kolisi var, kapı önünden alabilirsiniz.', author: 'Apartman İyiliği', createdAt: Date.now() - 75 * 60 * 1000, isMine: false, expiresHours: 24 }
@@ -2320,6 +2333,62 @@
       } catch (e) {}
     }
 
+    function downloadLoanIcs(item) {
+      if (!item) return;
+      const start = new Date();
+      start.setMinutes(start.getMinutes() + 60);
+      const end = new Date(start.getTime() + 30 * 60 * 1000);
+      const fmt = (d) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      const title = (state.lang === 'en' ? 'Var mı? Return: ' : 'Var mı? İade: ') + (item.title || 'Eşya');
+      const desc = (state.lang === 'en' ? 'Meeting point: ' : 'Buluşma noktası: ') + (item.meetingPoint || '-');
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//VarMi//Neighborhood//TR',
+        'BEGIN:VEVENT',
+        'UID:' + (item.id || Date.now()) + '@varmi.app',
+        'DTSTAMP:' + fmt(new Date()),
+        'DTSTART:' + fmt(start),
+        'DTEND:' + fmt(end),
+        'SUMMARY:' + title,
+        'DESCRIPTION:' + desc,
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'varmi-iade-' + (item.id || 'hatirlatici') + '.ics';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      playFeedback('success');
+      showToast(state.lang === 'en' ? 'Calendar reminder (.ics) downloaded!' : 'Takvim hatırlatıcısı (.ics) indirildi!');
+    }
+
+    function renderReturnChecklistHtml(item) {
+      if (!item || item.status !== 'borrowed') return '';
+      const checks = (state && state.returnChecks && state.returnChecks[item.id]) || {};
+      const opts = [
+        { k: 'parts', label: 'Parçaları tam' },
+        { k: 'clean', label: 'Temiz durumda' },
+        { k: 'charge', label: 'Şarj/kablo tam' }
+      ];
+      return `
+        <div class="bg-[#f7f5f0] rounded-xl p-2.5 mt-1 space-y-1.5">
+          <div class="text-[10.5px] font-bold text-[#1c2520]">İade Öncesi Parça Kontrolü</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${opts.map(o => {
+              const on = Boolean(checks[o.k]);
+              return `<button type="button" data-return-check="${escapeHtml(item.id)}" data-check-key="${o.k}" class="px-2 py-1 rounded-full text-[10.5px] font-semibold border transition ${on ? 'bg-[#2f6f4e] text-white border-[#2f6f4e]' : 'bg-white text-[#525b55] border-black/10'}">${on ? '✓ ' : '○ '}${o.label}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
     function renderContactlessBadge(rawNote) {
       if (!String(rawNote || '').includes('[Temassız]')) return '';
       return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#e0f2fe] text-[#075985]">🚪 Temassız</span>`;
@@ -2860,6 +2929,16 @@
       'Kapıya bırak & fotoğraf at': 'Leave at door & send photo',
       'Bu hafta en çok ne lazım?': 'Most needed this week?',
       'Bakım notu': 'Maintenance note',
+      'Büyük Yazı Modu': 'Large Text Mode',
+      '📚 Komşu Kütüphanesi': '📚 Neighbor Library',
+      '+ Kitap Ekle': '+ Add Book',
+      'Okunuyor': 'Reading',
+      'Takvime Ekle': 'Add to Calendar',
+      'Teslim Özeti': 'Summary',
+      'İade Öncesi Parça Kontrolü': 'Pre-Return Checklist',
+      'Parçaları tam': 'All parts included',
+      'Temiz durumda': 'Clean condition',
+      'Şarj/kablo tam': 'Charger/cable included',
     };
 
     const FULL_EN_PHRASES = [
@@ -2879,7 +2958,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v49)', 'Var mı? complete feature guide (v49)'],
+      ['Var mı? güncel özellik rehberi (v50)', 'Var mı? complete feature guide (v50)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -2924,6 +3003,12 @@
       ['Oyun kaydedildi!', 'Vote recorded!'],
       ['Bakım notu güncellendi.', 'Maintenance note updated.'],
       ['14. Temassız Teslim, Raf Bakım Notu & Haftalık Anket', '14. Contactless Handover, Maintenance Note & Weekly Poll'],
+      ['Daha rahat okuma için yazıları büyütür', 'Increases text size for easier reading'],
+      ['Büyük yazı modu açıldı.', 'Large text mode enabled.'],
+      ['Normal yazı boyutuna dönüldü.', 'Returned to normal text size.'],
+      ['Kitap rafa eklendi!', 'Book added to library!'],
+      ['Kitap kaldırıldı.', 'Book removed.'],
+      ['15. Komşu Kütüphanesi, Parça Kontrolü, .ics Takvim & Büyük Yazı', '15. Neighbor Library, Checklist, .ics Calendar & Large Text'],
       [' dk önce', 'm ago'],
       [' sa önce', 'h ago'],
       ['Az önce', 'Just now'],
@@ -3752,10 +3837,17 @@
                     </button>
                   </form>
 
-                  <button type="button" data-copy-loan-summary="${escapeHtml(item.id)}" class="w-full py-2 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] text-[11.5px] font-bold inline-flex items-center justify-center gap-1.5 mt-1 active:scale-[0.99] transition">
-                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
-                    <span>Teslim Özeti Kopyala</span>
-                  </button>
+                  ${renderReturnChecklistHtml(item)}
+                  <div class="grid grid-cols-2 gap-1.5 mt-1">
+                    <button type="button" data-copy-loan-summary="${escapeHtml(item.id)}" class="py-2 px-2 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] text-[11px] font-bold inline-flex items-center justify-center gap-1 active:scale-[0.99] transition">
+                      <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                      <span>Teslim Özeti</span>
+                    </button>
+                    <button type="button" data-download-ics="${escapeHtml(item.id)}" class="py-2 px-2 rounded-xl bg-[#e0f2fe] text-[#075985] text-[11px] font-bold inline-flex items-center justify-center gap-1 active:scale-[0.99] transition">
+                      <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+                      <span>Takvime Ekle</span>
+                    </button>
+                  </div>
 
                   <div class="grid grid-cols-2 gap-2 pt-1">
                     <button type="button" data-cancel-loan="${escapeHtml(item.id)}" class="btn-soft py-2 text-[12px]">${item.status === 'borrowed' ? 'Sorun Bildir' : 'İçime sinmedi · Çık'}</button>
@@ -4238,6 +4330,41 @@
           </div>
         </div>
 
+        <!-- Büyük Yazı Modu (Erişilebilirlik) -->
+        <div class="card p-3.5 mt-4 flex items-center justify-between gap-2.5">
+          <div>
+            <div class="text-[13px] font-bold text-[#1c2520]">Büyük Yazı Modu</div>
+            <div class="text-[11px] text-[#66706a]">Daha rahat okuma için yazıları büyütür</div>
+          </div>
+          <button id="toggle-large-text-btn" type="button" class="w-11 h-6 rounded-full p-0.5 flex-shrink-0 transition ${state.largeText ? 'bg-[#2f6f4e]' : 'bg-[#d5d1c8]'}">
+            <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.largeText ? 'translate-x-5' : 'translate-x-0'}"></div>
+          </button>
+        </div>
+
+        <!-- Komşu Kütüphanesi (Kitap Rafı) -->
+        <div class="mt-5">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-[13.5px] font-bold text-[#1c2520]">📚 Komşu Kütüphanesi</h3>
+            <button id="add-book-btn" type="button" class="text-[12px] font-semibold text-[#2f6f4e]">+ Kitap Ekle</button>
+          </div>
+          <div class="space-y-1.5">
+            ${(Array.isArray(state.books) ? state.books : []).map(b => `
+              <div class="bg-white border border-black/5 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-[12.5px] font-bold text-[#1c2520] truncate">${escapeHtml(b.title)}</div>
+                  <div class="text-[10.5px] text-[#66706a] truncate">${escapeHtml(b.author || 'Yazar belirtilmedi')} · ${escapeHtml(b.genre || 'Genel')}</div>
+                </div>
+                <div class="flex items-center gap-1 flex-shrink-0">
+                  <button type="button" data-toggle-book-status="${escapeHtml(b.id)}" class="px-2 py-0.5 rounded-full text-[10px] font-bold ${b.status === 'Okunuyor' ? 'bg-[#fef3c7] text-[#92400e]' : 'bg-[#e6f0ea] text-[#2f6f4e]'}">${escapeHtml(b.status || 'Müsait')}</button>
+                  <button type="button" data-remove-book="${escapeHtml(b.id)}" class="text-[#7c8580] hover:text-[#b42318] p-1" aria-label="Sil">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+            `).join('') || `<div class="text-[12px] text-[#66706a] py-2">Henüz kitap eklenmedi.</div>`}
+          </div>
+        </div>
+
         <button id="replay-onboarding-btn" type="button" class="btn-soft w-full mt-5 py-2.5 text-[12.5px] flex items-center justify-center gap-1.5">
           <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#2f6f4e]"></i>
           <span>3 Kartlık Uygulama Tanıtımını Gör</span>
@@ -4655,7 +4782,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v49)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v50)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -4718,6 +4845,10 @@
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">14. Temassız Teslim, Raf Bakım Notu &amp; Haftalık Anket</div>
                   <div class="text-[#66706a]"><strong>+ Eşya Sor</strong>da <strong>Temassız teslim</strong> seçerek kapıya bırakmalı ödünç isteyebilir, <strong>Profil → Rafım</strong>da anahtar simgesiyle bakım/parça notu tutabilir ve ana sayfadaki mini ankette bu haftanın ihtiyacını oylayabilirsin.</div>
+                </div>
+                <div class="card p-3">
+                  <div class="font-bold text-[#1c2520] mb-0.5">15. Komşu Kütüphanesi, Parça Kontrolü, .ics Takvim &amp; Büyük Yazı</div>
+                  <div class="text-[#66706a]"><strong>Profil</strong>de <strong>Büyük Yazı Modu</strong>nu açabilir ve <strong>Komşu Kütüphanesi</strong>ne kitap ekleyebilirsin. Aktif ödünç kartlarında iade öncesi <strong>Parça Kontrol Listesi</strong> ve tek tıkla <strong>Takvime Ekle (.ics)</strong> butonu hazırdır.</div>
                 </div>
               </div>
               <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[13.5px] mt-3">Anladım, Kapat</button>
@@ -7147,6 +7278,79 @@
         state.noticeFilter = nfBtn.dataset.noticeFilter || 'all';
         saveState();
         render();
+        return;
+      }
+      const ltBtn = e.target.closest('#toggle-large-text-btn');
+      if (ltBtn) {
+        e.preventDefault();
+        state.largeText = !state.largeText;
+        saveState();
+        applyLargeTextMode();
+        playFeedback('tap');
+        render();
+        showToast(state.largeText ? 'Büyük yazı modu açıldı.' : 'Normal yazı boyutuna dönüldü.');
+        return;
+      }
+      const icsBtn = e.target.closest('[data-download-ics]');
+      if (icsBtn) {
+        e.preventDefault();
+        const item = (state.requests || []).find(r => r.id === icsBtn.dataset.downloadIcs);
+        downloadLoanIcs(item);
+        return;
+      }
+      const rcBtn = e.target.closest('[data-return-check]');
+      if (rcBtn) {
+        e.preventDefault();
+        const id = rcBtn.dataset.returnCheck;
+        const key = rcBtn.dataset.checkKey;
+        if (!state.returnChecks) state.returnChecks = {};
+        if (!state.returnChecks[id]) state.returnChecks[id] = {};
+        state.returnChecks[id][key] = !state.returnChecks[id][key];
+        saveState();
+        playFeedback('tap');
+        render();
+        return;
+      }
+      const addBookBtn = e.target.closest('#add-book-btn');
+      if (addBookBtn) {
+        e.preventDefault();
+        const title = (window.prompt(state.lang === 'en' ? 'Book title:' : 'Kitap adı:', '') || '').trim();
+        if (!title) return;
+        const author = (window.prompt(state.lang === 'en' ? 'Author (optional):' : 'Yazar (isteğe bağlı):', '') || '').trim();
+        const genre = (window.prompt(state.lang === 'en' ? 'Genre (e.g. Novel, Sci-Fi):' : 'Tür (ör. Roman, Tarih, Bilim):', 'Roman') || 'Roman').trim();
+        if (!Array.isArray(state.books)) state.books = [];
+        state.books.unshift({
+          id: 'book-' + Date.now(),
+          title,
+          author,
+          genre,
+          status: 'Müsait',
+          isMine: true
+        });
+        saveState();
+        playFeedback('success');
+        render();
+        showToast('Kitap rafa eklendi!');
+        return;
+      }
+      const togBookBtn = e.target.closest('[data-toggle-book-status]');
+      if (togBookBtn) {
+        e.preventDefault();
+        const bid = togBookBtn.dataset.toggleBookStatus;
+        state.books = (Array.isArray(state.books) ? state.books : []).map(b => b.id === bid ? { ...b, status: b.status === 'Okunuyor' ? 'Müsait' : 'Okunuyor' } : b);
+        saveState();
+        playFeedback('tap');
+        render();
+        return;
+      }
+      const remBookBtn = e.target.closest('[data-remove-book]');
+      if (remBookBtn) {
+        e.preventDefault();
+        const bid = remBookBtn.dataset.removeBook;
+        state.books = (Array.isArray(state.books) ? state.books : []).filter(b => b.id !== bid);
+        saveState();
+        render();
+        showToast('Kitap kaldırıldı.');
         return;
       }
       const pollBtn = e.target.closest('[data-poll-vote]');
