@@ -1647,6 +1647,7 @@
       watchAlerts: [],
       availability: { enabled: true, weekdays: '18:30–21:00', weekends: '10:00–21:00' },
       noticeFilter: 'all',
+      neighborSkills: [],
       notices: [
         { id: 'notice-sample-1', tag: 'İyilik', text: "19:00'da markete çıkıyorum, ufak bir şey lazım olan yazabilir.", author: 'Mahalle Panosu', createdAt: Date.now() - 18 * 60 * 1000, isMine: false, expiresHours: 6 },
         { id: 'notice-sample-2', tag: 'Ücretsiz', text: '3 adet temiz taşınma kolisi var, kapı önünden alabilirsiniz.', author: 'Apartman İyiliği', createdAt: Date.now() - 75 * 60 * 1000, isMine: false, expiresHours: 24 }
@@ -2249,6 +2250,75 @@
       }).slice(0, 12);
     }
 
+    const NEIGHBOR_SKILL_OPTIONS = [
+      'Bisiklet Ayarı',
+      'Lamba / Priz',
+      'Basit Bilgisayar',
+      'Raf / Duvar Montaj',
+      'Bitki Bakımı',
+      'Evcil Hayvan Bakımı',
+      'Dikiş / Tadilat',
+      'Çeviri / Yazım'
+    ];
+
+    function getSeasonalShelfSuggestions() {
+      const m = new Date().getMonth(); // 0-11
+      if (m === 11 || m === 0 || m === 1) {
+        return { season: 'Kış Önerileri', items: [{ t: 'Elektrikli Isıtıcı', c: 'Ev' }, { t: 'Termofor', c: 'Ev' }, { t: 'Buz Kazıyıcı', c: 'Alet' }, { t: 'Termos', c: 'Kamp' }] };
+      }
+      if (m >= 2 && m <= 4) {
+        return { season: 'İlkbahar Önerileri', items: [{ t: 'Matkap', c: 'Alet' }, { t: 'Bahçe Makası', c: 'Alet' }, { t: 'Taşınma Kolisi', c: 'Ev' }, { t: 'Buharlı Temizleyici', c: 'Ev' }] };
+      }
+      if (m >= 5 && m <= 7) {
+        return { season: 'Yaz Önerileri', items: [{ t: 'Kamp Çadırı', c: 'Kamp' }, { t: 'Vantilatör', c: 'Ev' }, { t: 'Buzluk / Çanta', c: 'Kamp' }, { t: 'Plaj Şemsiyesi', c: 'Kamp' }] };
+      }
+      return { season: 'Sonbahar Önerileri', items: [{ t: 'Büyük Şemsiye', c: 'Ev' }, { t: 'El Feneri', c: 'Elektronik' }, { t: 'Çadır', c: 'Kamp' }, { t: 'Yağmurluk', c: 'Ev' }] };
+    }
+
+    let _weatherCache = { ts: 0, text: '', rainy: false };
+    async function loadMeetingWeatherTip() {
+      const el = document.getElementById('meeting-weather-tip');
+      if (!el) return;
+      const now = Date.now();
+      const applyToDom = (txt, isRainy) => {
+        const target = document.getElementById('meeting-weather-tip');
+        if (!target) return;
+        target.classList.remove('hidden');
+        target.className = 'mt-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 ' +
+          (isRainy ? 'bg-[#fef3c7] text-[#92400e]' : 'bg-[#e0f2fe] text-[#075985]');
+        target.textContent = txt;
+      };
+      if (_weatherCache.text && (now - _weatherCache.ts) < 15 * 60 * 1000) {
+        applyToDom(_weatherCache.text, _weatherCache.rainy);
+        return;
+      }
+      const lat = (typeof userLocation !== 'undefined' && userLocation && userLocation.lat) ? userLocation.lat : 41.0428;
+      const lng = (typeof userLocation !== 'undefined' && userLocation && userLocation.lng) ? userLocation.lng : 29.0094;
+      try {
+        const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&current=temperature_2m,weather_code,wind_speed_10m`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const cur = data && data.current;
+        if (!cur) return;
+        const temp = Math.round(Number(cur.temperature_2m));
+        const code = Number(cur.weather_code || 0);
+        const wind = Math.round(Number(cur.wind_speed_10m || 0));
+        const isRainy = (code >= 51 && code <= 99) || wind >= 35;
+        let desc = 'Açık';
+        if (code >= 1 && code <= 3) desc = 'Parçalı Bulutlu';
+        else if (code >= 45 && code <= 48) desc = 'Sisli';
+        else if (code >= 51 && code <= 67) desc = 'Yağışlı';
+        else if (code >= 71 && code <= 77) desc = 'Karlı';
+        else if (code >= 80 && code <= 99) desc = 'Sağanak';
+        const icon = isRainy ? '🌧️' : (code >= 1 ? '⛅' : '☀️');
+        const tip = isRainy
+          ? `${icon} ${temp}°C · ${desc} — Kapalı buluşma noktası önerilir`
+          : `${icon} ${temp}°C · ${desc} — Açık buluşma noktası uygun`;
+        _weatherCache = { ts: now, text: tip, rainy: isRainy };
+        applyToDom(tip, isRainy);
+      } catch (e) {}
+    }
+
     function estimateItemCo2Kg(title, category) {
       const t = String(title || '').toLowerCase();
       if (/vida|dübel|çivi|somun|bant|pil/.test(t)) return 0.5;
@@ -2723,6 +2793,20 @@
       'Sabitlenenler': 'Pinned',
       '📌 Sabit': '📌 Pinned',
       '🌿 Önlenen CO₂': '🌿 CO₂ Prevented',
+      'Beceri & Tamir Köşem': 'Skills & Repair Corner',
+      'Kış Önerileri': 'Winter Picks',
+      'İlkbahar Önerileri': 'Spring Picks',
+      'Yaz Önerileri': 'Summer Picks',
+      'Sonbahar Önerileri': 'Autumn Picks',
+      'Bende Hazır Var (Rafım)': 'Ready to Lend (My Shelf)',
+      'Bisiklet Ayarı': 'Bike Tune-up',
+      'Lamba / Priz': 'Lamp / Socket',
+      'Basit Bilgisayar': 'Basic Tech Help',
+      'Raf / Duvar Montaj': 'Shelf Mounting',
+      'Bitki Bakımı': 'Plant Care',
+      'Evcil Hayvan Bakımı': 'Pet Sitting',
+      'Dikiş / Tadilat': 'Sewing / Mending',
+      'Çeviri / Yazım': 'Translation / Writing',
     };
 
     const FULL_EN_PHRASES = [
@@ -2742,7 +2826,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v46)', 'Var mı? complete feature guide (v46)'],
+      ['Var mı? güncel özellik rehberi (v47)', 'Var mı? complete feature guide (v47)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -2775,6 +2859,13 @@
       ['Duyuru sabitlemesi kaldırıldı.', 'Notice unpinned.'],
       ['kg CO₂ önlendi', 'kg CO₂ saved'],
       ['11. CO₂ Sayacı, Kayıp-Buluntu & Duyuru Sabitleme', '11. CO₂ Counter, Lost & Found & Pinned Notices'],
+      ['Eşya dışında komşularına yardım edebileceğin konular', 'Ways you can help neighbors beyond lending items'],
+      ['Kapalı buluşma noktası önerilir', 'Indoor meeting point recommended'],
+      ['Açık buluşma noktası uygun', 'Outdoor meeting point looks good'],
+      ['Beceri listene eklendi.', 'Added to your skills.'],
+      ['Beceri listenden çıkarıldı.', 'Removed from your skills.'],
+      ['rafına eklendi!', 'added to your shelf!'],
+      ['12. Beceri Köşesi, Hava Durumu İpucu & Mevsimlik Raf', '12. Skills Corner, Weather Tip & Seasonal Picks'],
       [' dk önce', 'm ago'],
       [' sa önce', 'h ago'],
       ['Az önce', 'Just now'],
@@ -3889,6 +3980,28 @@
           </button>
         </div>
 
+        <!-- Komşu Beceri / Tamir Köşem -->
+        ${(() => {
+          const mySkills = Array.isArray(state.neighborSkills) ? state.neighborSkills : [];
+          return `
+            <div class="card p-3.5 mt-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-[13px] font-bold text-[#1c2520]">Beceri &amp; Tamir Köşem</div>
+                  <div class="text-[11px] text-[#66706a]">Eşya dışında komşularına yardım edebileceğin konular</div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-bold">${mySkills.length}</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${NEIGHBOR_SKILL_OPTIONS.map(sk => {
+                  const active = mySkills.includes(sk);
+                  return `<button type="button" data-toggle-skill="${escapeHtml(sk)}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${active ? 'bg-[#2f6f4e] text-white border-[#2f6f4e]' : 'bg-[#f7f5f0] text-[#1c2520] border-black/10'}">${active ? '✓ ' : '+ '}${escapeHtml(sk)}</button>`;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        })()}
+
         <!-- Kişisel Müsait Saatlerim Kartı -->
         ${(() => {
           const av = state.availability || { enabled: true, weekdays: '18:30–21:00', weekends: '10:00–21:00' };
@@ -4027,6 +4140,17 @@
             <h3 class="text-[13.5px] font-bold text-[#1c2520]">Bende Hazır Var (Rafım)</h3>
             <button id="open-add-shelf-btn" type="button" class="text-[12px] font-semibold text-[#2f6f4e]">+ Ekle</button>
           </div>
+          ${(() => {
+            const sg = getSeasonalShelfSuggestions();
+            return `
+              <div class="mb-2.5">
+                <div class="text-[10.5px] font-bold text-[#a8652e] mb-1">🗓 ${escapeHtml(sg.season)}</div>
+                <div class="chip-scroll">
+                  ${sg.items.map(it => `<button type="button" data-seasonal-add="${escapeHtml(it.t)}" data-seasonal-cat="${escapeHtml(it.c)}" class="px-2.5 py-1 rounded-full bg-[#f6ede4] text-[#a8652e] text-[10.5px] font-semibold flex-shrink-0">+ ${escapeHtml(it.t)}</button>`).join('')}
+                </div>
+              </div>
+            `;
+          })()}
           <div class="space-y-1.5">
             ${(state.shelfItems || []).filter(i => i.isMine).map(i => `
               <div class="bg-white border border-black/5 rounded-xl px-3 py-2 flex items-center justify-between">
@@ -4459,7 +4583,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v46)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v47)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -4510,6 +4634,10 @@
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">11. CO₂ Sayacı, Kayıp-Buluntu &amp; Duyuru Sabitleme</div>
                   <div class="text-[#66706a]"><strong>Profil</strong> ve <strong>Haftalık Özet Kartı</strong>nda ödünç alarak önlediğin tahmini <strong>kg CO₂</strong> görünür. <strong>Mahalle Panosu</strong>nda <strong>Kayıp-Buluntu</strong> filtresiyle kayıp eşya ilanlarını ayırabilir, önemli notları raptiye (<strong>Pin</strong>) simgesiyle en başa sabitleyebilirsin.</div>
+                </div>
+                <div class="card p-3">
+                  <div class="font-bold text-[#1c2520] mb-0.5">12. Beceri Köşesi, Hava Durumu İpucu &amp; Mevsimlik Raf</div>
+                  <div class="text-[#66706a]"><strong>Profil</strong>de tamir/beceri etiketlerini seçip komşularla yardımlaşabilir, mevsime uygun <strong>Mevsimlik Öneriler</strong>den tek tıkla rafına eşya ekleyebilirsin. <strong>+ Eşya Sor</strong> ekranında buluşma noktası için anlık hava durumu ipucu otomatik görünür.</div>
                 </div>
               </div>
               <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[13.5px] mt-3">Anladım, Kapat</button>
@@ -4832,6 +4960,7 @@
                   <select id="new-point" class="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-[13.5px] focus:outline-none focus:border-[#2f6f4e]">
                     ${points.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('')}
                   </select>
+                  <div id="meeting-weather-tip" class="hidden"></div>
                 </div>
                 <div>
                   <div class="flex items-center justify-between mb-1">
@@ -4994,7 +5123,7 @@
         const it = state.requests.find(r => r.id === activeModal.id);
         if (it) setTimeout(() => initDetailMap(it), 60);
       } else if (activeModal.type === 'create') {
-        setTimeout(() => initCreateMap(), 60);
+        setTimeout(() => { initCreateMap(); loadMeetingWeatherTip(); }, 60);
       }
       bindModalEvents();
       if (state && state.lang === 'en') applyFullPageTranslation(document.getElementById('modal-root'));
@@ -6910,6 +7039,50 @@
         state.noticeFilter = nfBtn.dataset.noticeFilter || 'all';
         saveState();
         render();
+        return;
+      }
+      const skBtn = e.target.closest('[data-toggle-skill]');
+      if (skBtn) {
+        e.preventDefault();
+        const sk = skBtn.dataset.toggleSkill;
+        if (!Array.isArray(state.neighborSkills)) state.neighborSkills = [];
+        const has = state.neighborSkills.includes(sk);
+        if (has) {
+          state.neighborSkills = state.neighborSkills.filter(x => x !== sk);
+        } else {
+          state.neighborSkills.push(sk);
+        }
+        saveState();
+        playFeedback('tap');
+        render();
+        showToast(has ? 'Beceri listenden çıkarıldı.' : 'Beceri listene eklendi.');
+        return;
+      }
+      const seasBtn = e.target.closest('[data-seasonal-add]');
+      if (seasBtn) {
+        e.preventDefault();
+        const title = (seasBtn.dataset.seasonalAdd || '').trim();
+        const cat = seasBtn.dataset.seasonalCat || 'Ev';
+        if (title) {
+          if (!Array.isArray(state.shelfItems)) state.shelfItems = [];
+          const exists = state.shelfItems.some(i => i.isMine && i.title.toLowerCase() === title.toLowerCase());
+          if (exists) {
+            showToast(title + ' zaten rafında var.');
+          } else {
+            state.shelfItems.unshift({
+              id: 'shelf-' + Date.now(),
+              title,
+              category: cat,
+              owner: (state.profile && state.profile.name) || 'Komşu',
+              isMine: true,
+              photoUrl: null
+            });
+            saveState();
+            playFeedback('success');
+            render();
+            showToast(title + ' rafına eklendi!');
+          }
+        }
         return;
       }
       const pinNoticeBtn = e.target.closest('[data-pin-notice]');
