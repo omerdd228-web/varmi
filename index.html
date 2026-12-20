@@ -2204,8 +2204,22 @@
               <i data-lucide="bell" class="w-4 h-4"></i>
               ${unreadCount > 0 ? `<span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#c25b3f] text-white text-[10px] font-bold flex items-center justify-center shadow-sm">${unreadCount > 9 ? '9+' : unreadCount}</span>` : ''}
             </button>
+            <button id="header-dark-mode-btn" type="button" class="w-9 h-9 rounded-full bg-white border border-black/10 flex items-center justify-center text-[#1c2520]" title="${state.darkMode ? 'Açık temaya geç' : 'Koyu temaya geç'}" aria-label="Karanlık mod">
+              <i data-lucide="${state.darkMode ? 'sun' : 'moon'}" class="w-4 h-4 ${state.darkMode ? 'text-[#d99b26]' : 'text-[#2f6f4e]'}"></i>
+            </button>
+            <button id="open-guide-btn" type="button" class="h-9 px-2.5 rounded-full bg-white border border-black/10 inline-flex items-center justify-center gap-1 text-[#1c2520]" title="Nasıl kullanılır?" aria-label="Nasıl kullanılır rehberi">
+              <i data-lucide="help-circle" class="w-4 h-4 text-[#2f6f4e]"></i>
+              <span class="text-[10.5px] font-bold hidden sm:inline">Rehber</span>
+            </button>
           </div>
         </header>
+
+        <div class="flex items-center justify-end -mt-1 mb-2">
+          <button type="button" data-open-guide-inline="1" class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2f6f4e]">
+            <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
+            <span>Nasıl kullanılır? · Tüm özellikler</span>
+          </button>
+        </div>
 
         <!-- Circle Segmented Switcher -->
         <div class="grid grid-cols-3 gap-1 p-1 bg-[#ece8df] rounded-2xl mb-3">
@@ -2703,15 +2717,34 @@
         ${done.length > 0 ? `
           <h2 class="text-[13px] font-bold text-[#66706a] uppercase tracking-wider mt-6 mb-2.5">Tamamlananlar</h2>
           <div class="space-y-2">
-            ${done.map(item => `
-              <div class="card p-3.5 flex items-center justify-between">
-                <div>
-                  <div class="text-[14px] font-semibold">${escapeHtml(item.title)}</div>
-                  <div class="text-[12px] text-[#66706a]">${escapeHtml(item.owner)} · ${escapeHtml(item.thanksBadge || 'Güven puanı eklendi')}</div>
+            ${done.map(item => {
+              const est = estimateItemSavings(item.title, item.category);
+              const ts = item.completedAt || (String(item.id || '').startsWith('req-') ? Number(String(item.id).slice(4)) : null);
+              const dateStr = (ts && Number.isFinite(ts) && ts > 1700000000000)
+                ? new Date(ts).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })
+                : 'Tamamlandı';
+              return `
+              <div class="card p-3.5 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-[14px] font-bold text-[#1c2520]">${escapeHtml(item.title)}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-bold">+${est.toLocaleString('tr-TR')} ₺ tasarruf</span>
+                    </div>
+                    <div class="text-[11.5px] text-[#66706a] mt-0.5">${escapeHtml(item.owner)} · ${escapeHtml(dateStr)}</div>
+                    <div class="text-[11px] text-[#2f6f4e] font-medium mt-0.5">${escapeHtml(item.thanksBadge || 'Güven puanı eklendi')}</div>
+                  </div>
+                  <span class="text-[#2f6f4e] flex-shrink-0"><i data-lucide="check-circle-2" class="w-5 h-5"></i></span>
                 </div>
-                <span class="text-[#2f6f4e]"><i data-lucide="check-circle-2" class="w-5 h-5"></i></span>
+                <div class="flex justify-end">
+                  <button type="button" data-quick-ask-title="${escapeHtml(item.title)}" data-quick-ask-cat="${escapeHtml(item.category || 'Diğer')}" class="px-3 py-1.5 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] text-[11.5px] font-bold inline-flex items-center gap-1">
+                    <i data-lucide="rotate-cw" class="w-3 h-3"></i>
+                    <span>Tekrar Ödünç Sor</span>
+                  </button>
+                </div>
               </div>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
         ` : ''}
       `;
@@ -3192,6 +3225,57 @@
                   ${pendingOfferPhoto ? 'Fotoğrafı Gönder & Bende Var De' : 'Önce Fotoğraf Seç (Zorunlu)'}
                 </button>
               </div>
+            </div>
+          </div>
+        `;
+      } else if (activeModal.type === 'guide') {
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
+                  <div>
+                    <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v39)</p>
+                  </div>
+                </div>
+                <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
+                <div class="card p-3">
+                  <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
+                  <div class="text-[#66706a]">Ana sayfadaki <strong>+ Eşya Sor</strong> butonuna bas; istersen <strong>+ Matkap, + Merdiven</strong> gibi hızlı şablonlarla 2 saniyede talep aç.</div>
+                </div>
+                <div class="card p-3">
+                  <div class="font-bold text-[#1c2520] mb-0.5">2. Çift Taraflı Zorunlu Fotoğraf &amp; Büyütme</div>
+                  <div class="text-[#66706a]"><strong>Bende var</strong> diyen kişi önce eşyanın fotoğrafını gönderir. İsteyen kişi inceleyip onaylayınca eşleşme başlar. İade ederken de fotoğraf zorunludur; iki fotoğraf yan yana kıyaslanır ve dokununca uygulama içinde büyür.</div>
+                </div>
+                <div class="card p-3">
+                  <div class="font-bold text-[#1c2520] mb-0.5">3. Konum Gizliliği &amp; Otomatik Gece Modu (22:00–09:00)</div>
+                  <div class="text-[#66706a]">Açık taleplerde evini gizlemek için ~135–180 m kaydırılmış yaklaşık bölge görünür; yol tarifi sadece onaydan sonra açılır. Gece modu açıldığında sistem 22:00'de otomatik kilitlenir, 09:00'da otomatik açılır.</div>
+                </div>
+                <div class="card p-3">
+                  <div class="font-bold text-[#1c2520] mb-0.5">4. Güvenlik Kalkanı &amp; 4 Haneli Kodlar</div>
+                  <div class="text-[#66706a]">Teslimde <strong>Veriş Kodu</strong>, iadede <strong>İade Kodu</strong> kullanılır. Aktif ödünçlerde 10 dk check-in sayacı, yakınımla paylaş ve 112 Acil butonu hep hazırdır.</div>
+                </div>
+                <div class="card p-3">
+                  <div class="font-bold text-[#1c2520] mb-0.5">5. Adil Otomatik İhlal &amp; İtiraz Sistemi</div>
+                  <div class="text-[#66706a]">Tek bir kişinin bildirimi kimseyi kapattırmaz; 3 farklı komşudan gelen uyuşmazlıkta hesap otomatik askıya alınır ve cihaz kilitlenir. <strong>Fotoğrafım Doğru · İtiraz Et</strong> butonu ve %60 oran kuralı asılsız şikâyetleri önler.</div>
+                </div>
+                <div class="card p-3">
+                  <div class="font-bold text-[#1c2520] mb-0.5">6. Hazır Raf, Harita, Sesli Arama &amp; Favoriler</div>
+                  <div class="text-[#66706a]">Ana sayfada <strong>Liste ↔ Harita</strong> geçişi ve hızlı filtreler (<strong>Acil, Fotoğraflı</strong>), Aramada <strong>mikrofonla sesli arama</strong> ve rafta otomatik <strong>Müsait / Ödünçte</strong> durumu vardır. Favoriler ve <strong>Tamamlananlar</strong>dan tek tıkla tekrar ödünç sorabilirsin.</div>
+                </div>
+                <div class="card p-3">
+                  <div class="font-bold text-[#1c2520] mb-0.5">7. Gerçekçi Tasarruf, Rozetler &amp; Karanlık Mod</div>
+                  <div class="text-[#66706a]">Tasarruf hesabı eşyanın türüne göre (vida ~25 ₺, matkap ~1.200 ₺ gibi) yapılır. Üstteki <strong>ay/güneş</strong> butonuyla koyu temayı anında açıp kapatabilirsin.</div>
+                </div>
+              </div>
+              <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[13.5px] mt-3">Anladım, Kapat</button>
             </div>
           </div>
         `;
@@ -5191,7 +5275,14 @@
         openQuickAsk(qaBtn.dataset.quickAskTitle, qaBtn.dataset.quickAskCat);
         return;
       }
-      const dmBtn = e.target.closest('#toggle-dark-mode-btn');
+      const gBtn = e.target.closest('#open-guide-btn, [data-open-guide-inline]');
+      if (gBtn) {
+        e.preventDefault();
+        activeModal = { type: 'guide' };
+        renderModal();
+        return;
+      }
+      const dmBtn = e.target.closest('#toggle-dark-mode-btn, #header-dark-mode-btn');
       if (dmBtn) {
         e.preventDefault();
         state.darkMode = !state.darkMode;
