@@ -1645,6 +1645,7 @@
       lang: 'tr',
       soundHapticEnabled: true,
       watchAlerts: [],
+      availability: { enabled: true, weekdays: '18:30–21:00', weekends: '10:00–21:00' },
       notices: [
         { id: 'notice-sample-1', tag: 'İyilik', text: "19:00'da markete çıkıyorum, ufak bir şey lazım olan yazabilir.", author: 'Mahalle Panosu', createdAt: Date.now() - 18 * 60 * 1000, isMine: false, expiresHours: 6 },
         { id: 'notice-sample-2', tag: 'Ücretsiz', text: '3 adet temiz taşınma kolisi var, kapı önünden alabilirsiniz.', author: 'Apartman İyiliği', createdAt: Date.now() - 75 * 60 * 1000, isMine: false, expiresHours: 24 }
@@ -2247,6 +2248,129 @@
       }).slice(0, 12);
     }
 
+    function parseScheduledNoteMeta(rawNote) {
+      const text = String(rawNote || '').trim();
+      const m = text.match(/^\[Planlı:\s*([^\]]+)\]\s*(.*)$/);
+      if (m) return { scheduled: m[1].trim(), note: m[2].trim() };
+      return { scheduled: '', note: text };
+    }
+
+    function renderScheduledBadge(rawNote) {
+      const meta = parseScheduledNoteMeta(rawNote);
+      if (!meta.scheduled) return '';
+      return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#e0f2fe] text-[#075985]">📅 ${escapeHtml(meta.scheduled)}</span>`;
+    }
+
+    function formatDtLocalShort(dtVal) {
+      if (!dtVal) return '';
+      try {
+        const d = new Date(dtVal);
+        if (isNaN(d.getTime())) return dtVal;
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mi = String(d.getMinutes()).padStart(2, '0');
+        return `${dd}.${mm} ${hh}:${mi}`;
+      } catch (e) {
+        return dtVal;
+      }
+    }
+
+    function getPresetDtLocal(kind) {
+      const d = new Date();
+      if (kind === 'tonight') {
+        d.setHours(19, 0, 0, 0);
+      } else if (kind === 'tomorrow') {
+        d.setDate(d.getDate() + 1);
+        d.setHours(10, 0, 0, 0);
+      } else if (kind === 'weekend') {
+        const day = d.getDay();
+        const add = day === 6 ? 7 : (6 - day);
+        d.setDate(d.getDate() + add);
+        d.setHours(14, 0, 0, 0);
+      }
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mi = String(d.getMinutes()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}T${hh}:${mi}`;
+    }
+
+    function downloadGroupInviteQrPng(circleId, code) {
+      const groupName = circleId === 'arkadas'
+        ? (state.lang === 'en' ? 'Friends Circle' : 'Arkadaşlar Grubu')
+        : (state.lang === 'en' ? 'Building Group' : 'Apartman Grubu');
+      const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=10&data=' + encodeURIComponent('https://omerdd228-web.github.io/varmi/?group=' + code);
+      const canvas = document.createElement('canvas');
+      canvas.width = 900;
+      canvas.height = 1140;
+      const ctx = canvas.getContext('2d');
+
+      const finalize = (qrImg) => {
+        const grad = ctx.createLinearGradient(0, 0, 900, 1140);
+        grad.addColorStop(0, '#1d392d');
+        grad.addColorStop(1, '#2f6f4e');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 900, 1140);
+
+        ctx.fillStyle = '#7fd1a4';
+        ctx.font = '800 50px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Var mı?', 450, 115);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 38px system-ui, -apple-system, sans-serif';
+        ctx.fillText(groupName, 450, 178);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.82)';
+        ctx.font = '500 24px system-ui, -apple-system, sans-serif';
+        ctx.fillText(state.lang === 'en' ? 'Scan QR or enter invite code to join safely' : 'Katılmak için QR okut veya davet kodunu gir', 450, 224);
+
+        // White QR card
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(210, 280, 480, 480, 36) : ctx.rect(210, 280, 480, 480);
+        ctx.fill();
+        if (qrImg) {
+          ctx.drawImage(qrImg, 250, 320, 400, 400);
+        } else {
+          ctx.fillStyle = '#1d392d';
+          ctx.font = '700 34px system-ui, sans-serif';
+          ctx.fillText(code, 450, 535);
+        }
+
+        // Code pill
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(210, 810, 480, 110, 28) : ctx.rect(210, 810, 480, 110);
+        ctx.fill();
+        ctx.fillStyle = '#7fd1a4';
+        ctx.font = '800 46px ui-monospace, monospace';
+        ctx.fillText(code, 450, 882);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.72)';
+        ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+        ctx.fillText('omerdd228-web.github.io/varmi', 450, 1020);
+
+        const url = canvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'varmi-davet-' + code + '.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        playFeedback('success');
+        showToast(state.lang === 'en' ? 'Invite QR card saved as PNG!' : 'QR davet kartı PNG olarak indirildi!');
+      };
+
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => finalize(img);
+      img.onerror = () => finalize(null);
+      img.src = qrUrl;
+    }
+
     function suggestCategoryForTitle(rawTitle) {
       const t = String(rawTitle || '').toLowerCase();
       if (!t || t.length < 2) return null;
@@ -2562,6 +2686,19 @@
       'Senin': 'Yours',
       'Görsel İndir (PNG)': 'Download Image (PNG)',
       'Metni Paylaş / Kopyala': 'Share / Copy Text',
+      'Müsait Saatlerim': 'My Available Hours',
+      'Hafta içi': 'Weekdays',
+      'Hafta sonu': 'Weekends',
+      'Saatleri Kaydet': 'Save Hours',
+      'Bugün 19:00': 'Today 19:00',
+      'Yarın 10:00': 'Tomorrow 10:00',
+      'Hafta Sonu 14:00': 'Weekend 14:00',
+      'Hemen lazım': 'Need now',
+      'Kartı PNG İndir': 'Download Card PNG',
+      'Paylaş / Kopyala': 'Share / Copy',
+      'QR Davet Kartı': 'QR Invite Card',
+      'Apartman Grubu': 'Building Group',
+      'Arkadaşlar Grubu': 'Friends Circle',
     };
 
     const FULL_EN_PHRASES = [
@@ -2581,7 +2718,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v44)', 'Var mı? complete feature guide (v44)'],
+      ['Var mı? güncel özellik rehberi (v45)', 'Var mı? complete feature guide (v45)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -2601,6 +2738,14 @@
       ['Ana sayfadaki Mahalle Panosundan ödünç dışı iyilik/duyuru paylaşabilir, teklif verirken eşya durumunu (Sıfır Gibi / İyi / Kullanım İzi Var) seçebilir, Profilden sesli/titreşimli uyarıyı test edebilir ve üstteki TR / EN butonuyla arayüz dilini anında değiştirebilirsin.', 'Post non-borrowing kindness notes on the Community Board, pick item condition (Like New / Good / Shows Wear), test sound & haptics in Profile, and toggle TR / EN anytime.'],
       ['Profilden paylaşılabilir Haftalık İyilik & Tasarruf Kartını PNG indirebilir, Aramada Bulunca Haber Ver alarmı kurabilir, + Eşya Sorda buluşma noktası fotoğraf ipucu ekleyebilir ve akıllı kategori önerisini kullanabilirsin.', 'Download a shareable Weekly Impact PNG card from Profile, set Notify When Found search alerts, attach meeting-spot photo hints, and use automatic category suggestions.'],
       [' · Bulunca Haber Ver', ' · Notify When Found'],
+      ['Teslim/alış için uygun olduğun saat aralığı', 'Your preferred pickup & return hours'],
+      ['Planlı / İleri Tarihli Talep (isteğe bağlı)', 'Scheduled / Future Request (optional)'],
+      ['WhatsApp grubuna at veya apartman panosuna as.', 'Share in WhatsApp or print for the lobby board.'],
+      ['10. Planlı Talep, Müsait Saatlerim & QR Davet Kartı', '10. Scheduled Requests, Available Hours & QR Invite Card'],
+      ['+ Eşya Sorda ileri tarih/saat seçerek planlı talep açabilir, Profil → Müsait Saatlerimden teslim saatlerini belirleyebilir ve Apartman/Arkadaşlar grubunda üstteki QR butonuyla PNG davet kartı indirebilirsin.', 'Pick a future date/time in + Ask Item, set pickup hours in Profile → My Available Hours, and tap QR in Building/Friends circles to download an invite card PNG.'],
+      ['Müsait saatlerin kaydedildi!', 'Available hours saved!'],
+      ['Davet kodu ve mesaj kopyalandı!', 'Invite code & message copied!'],
+      ['QR Daveti', 'QR Invite'],
       [' dk önce', 'm ago'],
       [' sa önce', 'h ago'],
       ['Az önce', 'Just now'],
@@ -2809,7 +2954,7 @@
               <div class="flex items-center gap-1.5 flex-wrap">
                 <h3 class="text-[16px] font-bold tracking-tight text-[#1c2520] leading-snug">${escapeHtml(item.title)}</h3>
                 ${item.verified ? `<span title="Kimlik doğrulanmış" class="inline-flex items-center text-[#2f6f4e]"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i></span>` : ''}
-                ${item.highValue ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Değerli Eşya</span>` : ''}${item.isMine ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Senin</span>` : ''}
+                ${item.highValue ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Değerli Eşya</span>` : ''}${item.isMine ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Senin</span>` : ''}${renderScheduledBadge(item.note)}
                 <button type="button" data-toggle-fav-title="${escapeHtml(item.title)}" data-toggle-fav-cat="${escapeHtml(item.category)}" class="ml-auto w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${isFavoriteTitle(item.title) ? 'bg-[#fef3f2] text-[#c25b3f]' : 'bg-[#f7f5f0] text-[#7c8580]'}" title="Favorilere ekle/çıkar" aria-label="Favori">
                   <i data-lucide="heart" class="w-3.5 h-3.5 ${isFavoriteTitle(item.title) ? 'fill-current' : ''}"></i>
                 </button>
@@ -2878,6 +3023,10 @@
               <button id="copy-invite-btn" type="button" class="pill-muted inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold active:scale-95 transition" title="Davet kodunu kopyala">
                 <i data-lucide="copy" class="w-3 h-3 text-[#2f6f4e]"></i>
                 <span>${escapeHtml(getMyGroupCode(state.activeCircle))}</span>
+              </button>
+              <button id="open-group-qr-btn" type="button" class="h-8 px-2 rounded-full bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-extrabold inline-flex items-center gap-1 active:scale-95 transition" title="QR Davet Kartı">
+                <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+                <span>QR</span>
               </button>
             `}
             <button id="open-safety-center-btn" type="button" class="w-9 h-9 rounded-full bg-[#e6f0ea] border border-[#2f6f4e]/20 flex items-center justify-center text-[#2f6f4e]" aria-label="Güvenlik merkezi" title="Güvenlik Kalkanı">
@@ -3682,6 +3831,35 @@
           </button>
         </div>
 
+        <!-- Kişisel Müsait Saatlerim Kartı -->
+        ${(() => {
+          const av = state.availability || { enabled: true, weekdays: '18:30–21:00', weekends: '10:00–21:00' };
+          return `
+            <div class="card p-3.5 mt-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-[13px] font-bold text-[#1c2520]">Müsait Saatlerim</div>
+                  <div class="text-[11px] text-[#66706a]">Teslim/alış için uygun olduğun saat aralığı</div>
+                </div>
+                <button id="toggle-avail-btn" type="button" class="w-11 h-6 rounded-full p-0.5 flex-shrink-0 transition ${av.enabled !== false ? 'bg-[#2f6f4e]' : 'bg-[#d5d1c8]'}">
+                  <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${av.enabled !== false ? 'translate-x-5' : 'translate-x-0'}"></div>
+                </button>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[10.5px] font-semibold text-[#66706a] block mb-0.5">Hafta içi</label>
+                  <input id="avail-weekdays-input" type="text" maxlength="24" value="${escapeHtml(av.weekdays || '')}" placeholder="18:30–21:00" class="w-full bg-[#f7f5f0] border border-black/10 rounded-xl px-2.5 py-1.5 text-[12px] font-semibold" />
+                </div>
+                <div>
+                  <label class="text-[10.5px] font-semibold text-[#66706a] block mb-0.5">Hafta sonu</label>
+                  <input id="avail-weekends-input" type="text" maxlength="24" value="${escapeHtml(av.weekends || '')}" placeholder="10:00–21:00" class="w-full bg-[#f7f5f0] border border-black/10 rounded-xl px-2.5 py-1.5 text-[12px] font-semibold" />
+                </div>
+              </div>
+              <button id="save-avail-btn" type="button" class="btn-soft w-full py-2 text-[12px]">Saatleri Kaydet</button>
+            </div>
+          `;
+        })()}
+
         <!-- Güvenlik Ayarları Kartı -->
         <div class="card p-4 mt-5 space-y-3">
           <div class="flex items-center justify-between">
@@ -4075,6 +4253,35 @@
             </div>
           </div>
         `;
+      } else if (activeModal.type === 'groupInviteQr') {
+        const cid = activeModal.circleId || state.activeCircle || 'apartman';
+        const code = activeModal.code || getMyGroupCode(cid);
+        const qrImgUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=10&data=' + encodeURIComponent('https://omerdd228-web.github.io/varmi/?group=' + code);
+        const gLabel = cid === 'arkadas' ? 'Arkadaşlar Grubu' : 'Apartman Grubu';
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel text-center">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center justify-between mb-3 text-left">
+                <div>
+                  <h2 class="text-[17px] font-extrabold">${escapeHtml(gLabel)} QR Daveti</h2>
+                  <p class="text-[11.5px] text-[#66706a]">WhatsApp grubuna at veya apartman panosuna as.</p>
+                </div>
+                <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="inline-block p-3 bg-white rounded-3xl border border-black/10 shadow-sm">
+                <img src="${qrImgUrl}" alt="QR Davet" class="w-48 h-48 mx-auto rounded-xl" />
+              </div>
+              <div class="mt-3 px-4 py-2 rounded-2xl bg-[#e6f0ea] text-[#2f6f4e] text-[20px] font-extrabold tracking-widest inline-block">${escapeHtml(code)}</div>
+              <div class="grid grid-cols-2 gap-2 mt-4">
+                <button id="download-group-qr-png-btn" data-qr-circle="${escapeHtml(cid)}" data-qr-code="${escapeHtml(code)}" type="button" class="btn-primary py-3 text-[12.5px]">Kartı PNG İndir</button>
+                <button id="share-group-invite-btn" data-qr-circle="${escapeHtml(cid)}" data-qr-code="${escapeHtml(code)}" type="button" class="btn-soft py-3 text-[12.5px]">Paylaş / Kopyala</button>
+              </div>
+            </div>
+          </div>
+        `;
       } else if (activeModal.type === 'weeklyCard') {
         const st = getImpactStats();
         const uname = (state.profile && state.profile.name) || 'Komşu';
@@ -4192,7 +4399,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v44)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v45)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -4235,6 +4442,10 @@
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">9. Haftalık Kart, Arama Alarmı, Buluşma Foto &amp; Akıllı Kategori</div>
                   <div class="text-[#66706a]">Profilden paylaşılabilir <strong>Haftalık İyilik &amp; Tasarruf Kartı</strong>nı PNG indirebilir, Aramada <strong>Bulunca Haber Ver</strong> alarmı kurabilir, <strong>+ Eşya Sor</strong>da buluşma noktası fotoğraf ipucu ekleyebilir ve akıllı kategori önerisini kullanabilirsin.</div>
+                </div>
+                <div class="card p-3">
+                  <div class="font-bold text-[#1c2520] mb-0.5">10. Planlı Talep, Müsait Saatlerim &amp; QR Davet Kartı</div>
+                  <div class="text-[#66706a]"><strong>+ Eşya Sor</strong>da ileri tarih/saat seçerek planlı talep açabilir, <strong>Profil → Müsait Saatlerim</strong>den teslim saatlerini belirleyebilir ve Apartman/Arkadaşlar grubunda üstteki <strong>QR</strong> butonuyla PNG davet kartı indirebilirsin.</div>
                 </div>
               </div>
               <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[13.5px] mt-3">Anladım, Kapat</button>
@@ -4540,6 +4751,18 @@
                     </select>
                   </div>
                 </div>
+                <div>
+                  <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Planlı / İleri Tarihli Talep (isteğe bağlı)</label>
+                  <div class="flex flex-wrap gap-1.5 mb-1.5">
+                    <button type="button" data-sched-preset="tonight" class="px-2.5 py-1 rounded-full bg-[#e0f2fe] text-[#075985] text-[10.5px] font-bold">Bugün 19:00</button>
+                    <button type="button" data-sched-preset="tomorrow" class="px-2.5 py-1 rounded-full bg-[#e0f2fe] text-[#075985] text-[10.5px] font-bold">Yarın 10:00</button>
+                    <button type="button" data-sched-preset="weekend" class="px-2.5 py-1 rounded-full bg-[#e0f2fe] text-[#075985] text-[10.5px] font-bold">Hafta Sonu 14:00</button>
+                    <button type="button" data-sched-preset="clear" class="px-2.5 py-1 rounded-full bg-[#ece8df] text-[#525b55] text-[10.5px] font-bold">Hemen lazım</button>
+                  </div>
+                  <input id="new-schedule-dt" type="datetime-local" class="w-full bg-white border border-black/10 rounded-xl px-3 py-2 text-[12.5px] font-semibold focus:outline-none focus:border-[#2f6f4e]" />
+                  ${state.availability && state.availability.enabled !== false ? `<div class="text-[10.5px] text-[#2f6f4e] font-semibold mt-1">⏰ Müsait saatlerin: Hafta içi ${escapeHtml(state.availability.weekdays || '')} · Hafta sonu ${escapeHtml(state.availability.weekends || '')}</div>` : ''}
+                </div>
+
                 <div>
                   <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Güvenli buluşma noktası</label>
                   <select id="new-point" class="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-[13.5px] focus:outline-none focus:border-[#2f6f4e]">
@@ -5188,7 +5411,10 @@
           const category = document.getElementById('new-category').value;
           const duration = document.getElementById('new-duration').value;
           const meetingPoint = document.getElementById('new-point').value;
-          const note = document.getElementById('new-note').value.trim() || 'İşimi halledip sorunsuz geri bırakırım.';
+          const rawNewNote = document.getElementById('new-note').value.trim() || 'İşimi halledip sorunsuz geri bırakırım.';
+          const schedEl = document.getElementById('new-schedule-dt');
+          const schedFormatted = schedEl && schedEl.value ? formatDtLocalShort(schedEl.value) : '';
+          const note = schedFormatted ? ('[Planlı: ' + schedFormatted + '] ' + rawNewNote) : rawNewNote;
           const urgent = document.getElementById('new-urgent').checked;
 
           const newReq = {
@@ -6410,6 +6636,73 @@
         e.stopPropagation();
         activeModal = { type: 'pinQr', pin: qrBtn.dataset.showPinQr, title: qrBtn.dataset.qrTitle };
         renderModal();
+        return;
+      }
+      const grpQrBtn = e.target.closest('#open-group-qr-btn');
+      if (grpQrBtn) {
+        e.preventDefault();
+        const cid = state.activeCircle || 'apartman';
+        activeModal = { type: 'groupInviteQr', circleId: cid, code: getMyGroupCode(cid) };
+        renderModal();
+        return;
+      }
+      const dlGrpQrBtn = e.target.closest('#download-group-qr-png-btn');
+      if (dlGrpQrBtn) {
+        e.preventDefault();
+        downloadGroupInviteQrPng(dlGrpQrBtn.dataset.qrCircle, dlGrpQrBtn.dataset.qrCode);
+        return;
+      }
+      const shareGrpBtn = e.target.closest('#share-group-invite-btn');
+      if (shareGrpBtn) {
+        e.preventDefault();
+        const code = shareGrpBtn.dataset.qrCode;
+        const msg = state.lang === 'en'
+          ? `Join our Var mı? group! Invite code: ${code}\nhttps://omerdd228-web.github.io/varmi/`
+          : `Var mı? grubumuza katıl! Davet kodu: ${code}\nhttps://omerdd228-web.github.io/varmi/`;
+        if (navigator.share) {
+          navigator.share({ title: 'Var mı?', text: msg }).catch(() => {});
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(msg).then(() => showToast('Davet kodu ve mesaj kopyalandı!')).catch(() => {});
+        } else {
+          showToast(msg);
+        }
+        return;
+      }
+      const schedBtn = e.target.closest('[data-sched-preset]');
+      if (schedBtn) {
+        e.preventDefault();
+        const inp = document.getElementById('new-schedule-dt');
+        if (inp) {
+          const k = schedBtn.dataset.schedPreset;
+          inp.value = k === 'clear' ? '' : getPresetDtLocal(k);
+          playFeedback('tap');
+        }
+        return;
+      }
+      const togAvailBtn = e.target.closest('#toggle-avail-btn');
+      if (togAvailBtn) {
+        e.preventDefault();
+        if (!state.availability) state.availability = { enabled: true, weekdays: '18:30–21:00', weekends: '10:00–21:00' };
+        state.availability.enabled = state.availability.enabled === false ? true : false;
+        saveState();
+        render();
+        showToast(state.availability.enabled ? 'Müsait saatler görünür.' : 'Müsait saatler gizlendi.');
+        return;
+      }
+      const saveAvailBtn = e.target.closest('#save-avail-btn');
+      if (saveAvailBtn) {
+        e.preventDefault();
+        const wd = document.getElementById('avail-weekdays-input');
+        const we = document.getElementById('avail-weekends-input');
+        state.availability = {
+          enabled: state.availability ? state.availability.enabled !== false : true,
+          weekdays: wd ? wd.value.trim() : '18:30–21:00',
+          weekends: we ? we.value.trim() : '10:00–21:00'
+        };
+        saveState();
+        playFeedback('success');
+        render();
+        showToast('Müsait saatlerin kaydedildi!');
         return;
       }
       const weeklyBtn = e.target.closest('#open-weekly-card-btn');
