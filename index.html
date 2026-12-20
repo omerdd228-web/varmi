@@ -940,6 +940,10 @@
             setAuthMessage('error', 'Lütfen adını veya kısa adını yaz.');
             return;
           }
+          if (isDeviceBanned()) {
+            setAuthMessage('error', 'Bu cihaz tekrarlayan güvenlik ihlalleri nedeniyle askıya alındı. Yeni hesap açılamaz.');
+            return;
+          }
           if (authMode !== 'reset' && (!email || !email.includes('@'))) {
             setAuthMessage('error', 'Lütfen geçerli bir e-posta adresi gir.');
             return;
@@ -1365,24 +1369,66 @@
       return null;
     }
 
-    function getStrikeCount() {
-      let count = Number((state.profile && state.profile.strikes) || 0);
+    const DEVICE_BAN_KEY = 'varmi_device_ban_v1';
+
+    function isDeviceBanned() {
+      try { return localStorage.getItem(DEVICE_BAN_KEY) === '1'; } catch (e) { return false; }
+    }
+
+    function markDeviceBanned() {
+      try { localStorage.setItem(DEVICE_BAN_KEY, '1'); } catch (e) {}
+    }
+
+    function getAutoViolationStats() {
+      const disputeFromNeighbors = new Set();
+      const filedAgainstNeighbors = new Set();
       try {
         (state.requests || []).forEach(r => {
-          if (r && r.isMine && Array.isArray(r.messages)) {
-            count += r.messages.filter(m => m && m.sender === 'system' && m.isDisputeStrike).length;
-          }
+          if (!r || !Array.isArray(r.messages)) return;
+          r.messages.forEach(m => {
+            if (!m || m.sender !== 'system' || !m.isDisputeStrike) return;
+            if (r.isMine) {
+              disputeFromNeighbors.add(String(m.byId || r.offerById || r.offerBy || r.id));
+            } else {
+              filedAgainstNeighbors.add(String(r.ownerId || r.owner || r.id));
+            }
+          });
         });
       } catch (e) {}
-      return count;
+      const incomingUnique = disputeFromNeighbors.size + Number((state.profile && state.profile.strikes) || 0);
+      const filedUnique = filedAgainstNeighbors.size;
+      const effective = Math.max(incomingUnique, filedUnique);
+      return { incomingUnique, filedUnique, effective };
+    }
+
+    function getStrikeCount() {
+      return getAutoViolationStats().effective;
     }
 
     function getAccountStanding() {
-      const s = getStrikeCount();
-      if (s >= 3) return { level: 'suspended', strikes: s, label: 'Hesap Askıda', canAct: false, canHighValue: false };
-      if (s === 2) return { level: 'restricted', strikes: s, label: 'Kısıtlı (2. Uyarı)', canAct: true, canHighValue: false };
-      if (s === 1) return { level: 'warned', strikes: s, label: '1. Uyarı', canAct: true, canHighValue: true };
-      return { level: 'good', strikes: 0, label: 'Temiz', canAct: true, canHighValue: true };
+      const stats = getAutoViolationStats();
+      const s = stats.effective;
+      const bannedByDevice = isDeviceBanned();
+      if (bannedByDevice || s >= 3) {
+        if (!bannedByDevice && s >= 3) markDeviceBanned();
+        const reason = stats.filedUnique >= 3
+          ? '3 farklı komşuya tekrarlayan uyuşmazlık/şikâyet bildirimi nedeniyle hesabın otomatik askıya alındı.'
+          : '3 farklı komşudan gelen iade fotoğrafı uyuşmazlığı nedeniyle hesabın otomatik askıya alındı.';
+        return { level: 'suspended', strikes: Math.max(3, s), label: 'Hesap Askıda', reason, canAct: false, canHighValue: false };
+      }
+      if (s === 2) {
+        const reason = stats.filedUnique >= 2
+          ? '2 farklı komşuya uyuşmazlık bildirdin. Asılsız/aşırı şikâyet nedeniyle değerli eşya erişimin geçici kapatıldı.'
+          : '2 farklı komşudan iade uyuşmazlığı alındı. Değerli eşya erişimin geçici kapatıldı.';
+        return { level: 'restricted', strikes: s, label: 'Kısıtlı (2. Uyarı)', reason, canAct: true, canHighValue: false };
+      }
+      if (s === 1) {
+        const reason = stats.filedUnique >= 1
+          ? '1 uyuşmazlık bildirimi kaydedildi. Haksız/aşırı şikâyetler 3 farklı kişide otomatik askı getirir.'
+          : '1 komşundan iade uyuşmazlığı alındı. Tek bir kişinin bildirimi hesabını kapatmaz; 3 farklı komşuda otomatik askı uygulanır.';
+        return { level: 'warned', strikes: s, label: '1. Uyarı', reason, canAct: true, canHighValue: true };
+      }
+      return { level: 'good', strikes: 0, label: 'Temiz', reason: '', canAct: true, canHighValue: true };
     }
 
     function getRequestDistanceMeters(item) {
@@ -2080,13 +2126,13 @@
         ${(() => {
           const st = getAccountStanding();
           if (st.level === 'suspended') {
-            return `<div class="rounded-2xl p-3.5 mb-3 bg-[#fef3f2] border border-[#b42318]/25 text-[#b42318] text-[12px] leading-snug"><div class="font-bold">Hesabın Askıya Alındı (${st.strikes} ihlal)</div><div class="mt-0.5 text-[#7a271a]">Tekrarlayan iade fotoğrafı uyuşmazlığı nedeniyle yeni talep açma ve teklif verme kapatıldı. İtiraz için destekle iletişime geçebilirsin.</div></div>`;
+            return `<div class="rounded-2xl p-3.5 mb-3 bg-[#fef3f2] border border-[#b42318]/25 text-[#b42318] text-[12px] leading-snug"><div class="font-bold">Hesabın Otomatik Askıya Alındı (${st.strikes} ihlal)</div><div class="mt-0.5 text-[#7a271a]">${escapeHtml(st.reason)}</div></div>`;
           }
           if (st.level === 'restricted') {
-            return `<div class="rounded-2xl p-3 mb-3 bg-[#f6ede4] border border-[#a8652e]/25 text-[#a8652e] text-[11.5px] font-semibold">2. Uyarı: Tekrarlayan iade uyuşmazlığı nedeniyle değerli eşya erişimin geçici olarak kapatıldı. 3. ihlalde hesap askıya alınır.</div>`;
+            return `<div class="rounded-2xl p-3 mb-3 bg-[#f6ede4] border border-[#a8652e]/25 text-[#a8652e] text-[11.5px] font-semibold">2. Uyarı: ${escapeHtml(st.reason)}</div>`;
           }
           if (st.level === 'warned') {
-            return `<div class="rounded-2xl p-2.5 mb-3 bg-[#f6ede4] border border-[#a8652e]/20 text-[#a8652e] text-[11.5px] font-semibold">1. Uyarı: Son iade fotoğrafında uyuşmazlık bildirildi. Lütfen eşyaları sağlam ve net fotoğrafla teslim et.</div>`;
+            return `<div class="rounded-2xl p-2.5 mb-3 bg-[#f6ede4] border border-[#a8652e]/20 text-[#a8652e] text-[11.5px] font-semibold">1. Uyarı: ${escapeHtml(st.reason)}</div>`;
           }
           return '';
         })()}
@@ -2411,6 +2457,7 @@
                           <div class="min-w-0">
                             <div class="text-[12px] font-bold text-[#b42318]">İade fotoğrafı zorunlu</div>
                             <div class="text-[11px] text-[#525b55]">Fotoğrafı yükleyince 4 haneli İade Kodu açılır.</div>
+                            ${msgs.some(m => m && m.isDisputeStrike) ? `<button type="button" data-appeal-dispute="${escapeHtml(item.id)}" class="mt-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#b42318]/25 text-[#b42318] text-[10.5px] font-bold">Fotoğrafım Doğru · İtiraz Et</button>` : ''}
                           </div>
                           <label class="px-3 py-1.5 rounded-xl bg-[#2f6f4e] text-white text-[11px] font-bold flex-shrink-0 cursor-pointer">
                             Fotoğraf Çek
@@ -4194,6 +4241,27 @@
         });
       });
 
+      content.querySelectorAll('[data-appeal-dispute]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.requests.find(r => r.id === btn.dataset.appealDispute);
+          if (!item) return;
+          item.messages = normalizeMessages(item.messages);
+          if (item.messages.some(m => m && m.isAppeal)) {
+            showToast('İtirazın zaten kaydedildi.');
+            return;
+          }
+          item.messages.push({
+            sender: 'system',
+            text: 'İade eden kişi itiraz etti: Gönderilen fotoğrafın doğru ve eşyanın sağlam olduğu beyan edildi. (Sistem kayda aldı)',
+            isAppeal: true
+          });
+          updateRequestDb(item);
+          saveState();
+          render();
+          showToast('İtirazın otomatik kayda alındı. Tek kişinin bildirimi hesabını kapatmaz.');
+        });
+      });
+
       content.querySelectorAll('[data-dispute-return]').forEach(btn => {
         btn.addEventListener('click', () => {
           const item = state.requests.find(r => r.id === btn.dataset.disputeReturn);
@@ -4211,8 +4279,9 @@
           }
           item.messages.push({
             sender: 'system',
-            text: 'Eşya sahibi iade fotoğrafını uyuşmuyor/hasarlı buldu. Lütfen eşyanın net bir fotoğrafını tekrar gönder. (İhlal uyarısı kaydedildi)',
-            isDisputeStrike: true
+            text: 'Eşya sahibi iade fotoğrafını uyuşmuyor/hasarlı buldu. Lütfen eşyanın net bir fotoğrafını tekrar gönder. (3 farklı komşuda otomatik askı uygulanır)',
+            isDisputeStrike: true,
+            byId: currentUser ? currentUser.id : 'neighbor'
           });
           updateRequestDb(item);
           saveState();
