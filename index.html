@@ -1658,6 +1658,8 @@
       weeklyPoll: { myVote: '', counts: { Alet: 4, Ev: 2, Mutfak: 1, Kamp: 2 } },
       largeText: false,
       createDraft: null,
+      favoriteNeighbors: [],
+      archivedNotices: [],
       returnChecks: {},
       books: [
         { id: 'book-1', title: 'Saatleri Ayarlama Enstitüsü', author: 'Ahmet Hamdi Tanpınar', genre: 'Roman', status: 'Müsait', isMine: false },
@@ -2390,6 +2392,42 @@
       `;
     }
 
+    function getTopDemandedItems() {
+      const counts = {};
+      (Array.isArray(state.requests) ? state.requests : []).forEach(r => {
+        if (!r || !r.title) return;
+        const t = String(r.title).trim();
+        if (!t) return;
+        const key = t.toLowerCase();
+        if (!counts[key]) counts[key] = { label: t, count: 0 };
+        counts[key].count++;
+      });
+      return Object.values(counts)
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 3);
+    }
+
+    function renderTopDemandedHtml() {
+      const top = getTopDemandedItems();
+      if (!top.length) return '';
+      return `
+        <div class="mb-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar px-0.5">
+          <span class="text-[10.5px] font-bold text-[#66706a] flex-shrink-0">🔥 En çok aranan:</span>
+          ${top.map((it, idx) => `
+            <button type="button" data-quick-search="${escapeHtml(it.label)}" class="px-2.5 py-1 rounded-full bg-white border border-black/10 text-[10.5px] font-bold text-[#1c2520] flex-shrink-0 active:scale-95 transition">
+              ${idx + 1}. ${escapeHtml(it.label)} <span class="text-[#2f6f4e]">(${it.count})</span>
+            </button>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function isFavoriteNeighbor(name) {
+      const clean = String(name || '').trim().toLowerCase();
+      if (!clean) return false;
+      return (Array.isArray(state.favoriteNeighbors) ? state.favoriteNeighbors : []).some(n => String(n).toLowerCase() === clean);
+    }
+
     function renderContactlessBadge(rawNote) {
       if (!String(rawNote || '').includes('[Temassız]')) return '';
       return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#e0f2fe] text-[#075985]">🚪 Temassız</span>`;
@@ -2948,6 +2986,13 @@
       '📝 Kayıtlı taslağın hazır': '📝 Saved draft ready',
       'Yükle': 'Restore',
       'Teşekkür Kartı Gönder': 'Send Thank-You Card',
+      'Depozito Yok · Ücretsiz': 'No Deposit · Free',
+      '🔥 En çok aranan:': '🔥 Top requested:',
+      '⭐ Favori Komşularım': '⭐ Favorite Neighbors',
+      '★ Favori Komşum': '★ Favorite Neighbor',
+      'Favori Komşulara Ekle': 'Add to Favorite Neighbors',
+      '🗂 Duyuru Arşivi': '🗂 Notice Archive',
+      'Yeniden Aç': 'Repost',
     };
 
     const FULL_EN_PHRASES = [
@@ -2967,7 +3012,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v51)', 'Var mı? complete feature guide (v51)'],
+      ['Var mı? güncel özellik rehberi (v52)', 'Var mı? complete feature guide (v52)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -3022,6 +3067,10 @@
       ['Taslak silindi.', 'Draft cleared.'],
       ['Teşekkür kartı kopyalandı!', 'Thank-you card copied!'],
       ['16. Teknik Ölçü Etiketleri, Taslak Kaydedici & Teşekkür Kartı', '16. Tech Spec Chips, Draft Saver & Thank-You Card'],
+      ['Favori komşulara eklendi!', 'Added to favorite neighbors!'],
+      ['Favori komşulardan çıkarıldı.', 'Removed from favorite neighbors.'],
+      ['Duyuru yeniden yayınlandı!', 'Notice reposted!'],
+      ['17. En Çok Arananlar, Favori Komşular, Depozito Yok & Arşiv', '17. Top Requested, Favorite Neighbors, Free Badge & Archive'],
       [' dk önce', 'm ago'],
       [' sa önce', 'h ago'],
       ['Az önce', 'Just now'],
@@ -3255,7 +3304,7 @@
               <div class="flex items-center gap-1.5 flex-wrap">
                 <h3 class="text-[16px] font-bold tracking-tight text-[#1c2520] leading-snug">${escapeHtml(item.title)}</h3>
                 ${item.verified ? `<span title="Kimlik doğrulanmış" class="inline-flex items-center text-[#2f6f4e]"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i></span>` : ''}
-                ${item.highValue ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Değerli Eşya</span>` : ''}${item.isMine ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Senin</span>` : ''}${renderScheduledBadge(item.note)}${renderContactlessBadge(item.note)}
+                ${item.highValue ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Değerli Eşya</span>` : ''}${item.isMine ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Senin</span>` : ''}${renderScheduledBadge(item.note)}${renderContactlessBadge(item.note)}${item.status === 'open' ? `<span class="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Depozito Yok · Ücretsiz</span>` : ''}
                 <button type="button" data-toggle-fav-title="${escapeHtml(item.title)}" data-toggle-fav-cat="${escapeHtml(item.category)}" class="ml-auto w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${isFavoriteTitle(item.title) ? 'bg-[#fef3f2] text-[#c25b3f]' : 'bg-[#f7f5f0] text-[#7c8580]'}" title="Favorilere ekle/çıkar" aria-label="Favori">
                   <i data-lucide="heart" class="w-3.5 h-3.5 ${isFavoriteTitle(item.title) ? 'fill-current' : ''}"></i>
                 </button>
@@ -3360,6 +3409,7 @@
         ${getDueSoonBannerHtml()}
         ${renderNoticeBoardHtml()}
         ${renderWeeklyPollHtml()}
+        ${renderTopDemandedHtml()}
         <!-- Circle Segmented Switcher -->
         <div class="grid grid-cols-3 gap-1 p-1 bg-[#ece8df] rounded-2xl mb-3">
           ${CIRCLES.map(c => {
@@ -3924,6 +3974,12 @@
                     <i data-lucide="heart" class="w-3.5 h-3.5"></i>
                     <span>Teşekkür Kartı Gönder</span>
                   </button>
+                  ${item.owner && !item.isMine ? `
+                    <button type="button" data-toggle-fav-neighbor="${escapeHtml(item.owner)}" class="mt-1.5 w-full py-1.5 rounded-xl border text-[11px] font-bold inline-flex items-center justify-center gap-1 transition ${isFavoriteNeighbor(item.owner) ? 'bg-[#fef3c7] border-[#f59e0b]/40 text-[#92400e]' : 'bg-white border-black/10 text-[#525b55]'}">
+                      <i data-lucide="star" class="w-3.5 h-3.5"></i>
+                      <span>${isFavoriteNeighbor(item.owner) ? '★ Favori Komşum' : 'Favori Komşulara Ekle'}</span>
+                    </button>
+                  ` : ''}
                 </div>
               </div>
               `;
@@ -4357,6 +4413,44 @@
             <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.largeText ? 'translate-x-5' : 'translate-x-0'}"></div>
           </button>
         </div>
+
+        <!-- Favori Komşularım -->
+        <div class="card p-3.5 mt-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-[13px] font-bold text-[#1c2520]">⭐ Favori Komşularım</h3>
+            <span class="text-[10.5px] font-bold text-[#2f6f4e]">${(Array.isArray(state.favoriteNeighbors) ? state.favoriteNeighbors : []).length}</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${(Array.isArray(state.favoriteNeighbors) ? state.favoriteNeighbors : []).map(nm => `
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#fef3c7] text-[#92400e] text-[11px] font-bold">
+                <span>${escapeHtml(nm)}</span>
+                <button type="button" data-toggle-fav-neighbor="${escapeHtml(nm)}" class="opacity-70 hover:opacity-100" aria-label="Kaldır">×</button>
+              </span>
+            `).join('') || `<span class="text-[11.5px] text-[#66706a]">Tamamlananlar kartından güvendiğin komşuları ekleyebilirsin.</span>`}
+          </div>
+        </div>
+
+        <!-- Duyuru Arşivi (Yeniden Yayınla) -->
+        ${(() => {
+          const arch = Array.isArray(state.archivedNotices) ? state.archivedNotices : [];
+          if (!arch.length) return '';
+          return `
+            <div class="card p-3.5 mt-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <h3 class="text-[13px] font-bold text-[#1c2520]">🗂 Duyuru Arşivi</h3>
+                <span class="text-[10.5px] font-semibold text-[#66706a]">${arch.length}</span>
+              </div>
+              <div class="space-y-1.5">
+                ${arch.slice(0, 5).map(an => `
+                  <div class="bg-[#f7f5f0] rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                    <span class="text-[11.5px] text-[#1c2520] truncate">${escapeHtml(an.text)}</span>
+                    <button type="button" data-repost-notice="${escapeHtml(an.id)}" class="px-2 py-1 rounded-lg bg-[#e6f0ea] text-[#2f6f4e] text-[10px] font-bold flex-shrink-0">Yeniden Aç</button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        })()}
 
         <!-- Komşu Kütüphanesi (Kitap Rafı) -->
         <div class="mt-5">
@@ -4803,7 +4897,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v51)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v52)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -4874,6 +4968,10 @@
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">16. Teknik Ölçü Etiketleri, Taslak Kaydedici &amp; Teşekkür Kartı</div>
                   <div class="text-[#66706a]">Teklif verirken <strong>Type-C, 3 Basamak, 6-8 mm Uç</strong> gibi teknik etiketler seçebilir, <strong>+ Eşya Sor</strong>da yarım bıraktığın taslağı tek tıkla geri yükleyebilir ve <strong>Tamamlananlar</strong>dan kişiye özel <strong>Teşekkür Kartı</strong> gönderebilirsin.</div>
+                </div>
+                <div class="card p-3">
+                  <div class="font-bold text-[#1c2520] mb-0.5">17. En Çok Arananlar, Favori Komşular, Depozito Yok &amp; Arşiv</div>
+                  <div class="text-[#66706a]">Ana sayfada <strong>En çok aranan ilk 3 eşya</strong>ya dokunup arama yapabilir, açık kartlarda <strong>Depozito Yok · Ücretsiz</strong> rozetini görebilir, <strong>Profil</strong>de <strong>Favori Komşularım</strong> listeni yönetebilir ve <strong>Duyuru Arşivi</strong>nden eski duyuruları <strong>Yeniden Aç</strong>abilirsin.</div>
                 </div>
               </div>
               <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[13.5px] mt-3">Anladım, Kapat</button>
@@ -7315,6 +7413,51 @@
         render();
         return;
       }
+      const qsBtn = e.target.closest('[data-quick-search]');
+      if (qsBtn) {
+        e.preventDefault();
+        state.searchQuery = qsBtn.dataset.quickSearch || '';
+        state.activeTab = 'search';
+        saveState();
+        render();
+        return;
+      }
+      const fnBtn = e.target.closest('[data-toggle-fav-neighbor]');
+      if (fnBtn) {
+        e.preventDefault();
+        const nm = (fnBtn.dataset.toggleFavNeighbor || '').trim();
+        if (nm) {
+          if (!Array.isArray(state.favoriteNeighbors)) state.favoriteNeighbors = [];
+          const has = isFavoriteNeighbor(nm);
+          if (has) {
+            state.favoriteNeighbors = state.favoriteNeighbors.filter(x => String(x).toLowerCase() !== nm.toLowerCase());
+          } else {
+            state.favoriteNeighbors.unshift(nm);
+          }
+          saveState();
+          playFeedback('tap');
+          render();
+          showToast(has ? 'Favori komşulardan çıkarıldı.' : 'Favori komşulara eklendi!');
+        }
+        return;
+      }
+      const rpBtn = e.target.closest('[data-repost-notice]');
+      if (rpBtn) {
+        e.preventDefault();
+        const aid = rpBtn.dataset.repostNotice;
+        const found = (Array.isArray(state.archivedNotices) ? state.archivedNotices : []).find(n => n.id === aid);
+        if (found) {
+          if (!Array.isArray(state.notices)) state.notices = [];
+          state.notices.unshift({ ...found, id: 'notice-' + Date.now(), createdAt: Date.now(), expiresHours: 24, pinned: false });
+          state.archivedNotices = state.archivedNotices.filter(n => n.id !== aid);
+          saveState();
+          playFeedback('success');
+          state.activeTab = 'home';
+          render();
+          showToast('Duyuru yeniden yayınlandı!');
+        }
+        return;
+      }
       const restDraftBtn = e.target.closest('#restore-draft-btn');
       if (restDraftBtn) {
         e.preventDefault();
@@ -7566,6 +7709,12 @@
       if (delNoticeBtn) {
         e.preventDefault();
         const nid = delNoticeBtn.dataset.deleteNotice;
+        const removed = (Array.isArray(state.notices) ? state.notices : []).find(n => n.id === nid);
+        if (removed) {
+          if (!Array.isArray(state.archivedNotices)) state.archivedNotices = [];
+          state.archivedNotices.unshift({ ...removed, pinned: false });
+          state.archivedNotices = state.archivedNotices.slice(0, 10);
+        }
         state.notices = (Array.isArray(state.notices) ? state.notices : []).filter(n => n.id !== nid);
         saveState();
         render();
