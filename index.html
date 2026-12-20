@@ -2807,6 +2807,17 @@
       'Evcil Hayvan Bakımı': 'Pet Sitting',
       'Dikiş / Tadilat': 'Sewing / Mending',
       'Çeviri / Yazım': 'Translation / Writing',
+      'Teslim Özeti Kopyala': 'Copy Handover Summary',
+      'Acil & Arıza Numaraları': 'Emergency & Utility Numbers',
+      'Acil (Tümü)': 'Emergency (All)',
+      'Elektrik Arıza': 'Power Outage',
+      'Su Arıza': 'Water Service',
+      'Doğalgaz Arıza': 'Gas Emergency',
+      'Belediye / Beyaz Masa': 'City Hall / Support',
+      'Kaçta uygunsun?': 'When are you free?',
+      'Aşağı iniyorum': 'Coming downstairs',
+      "5 dk'ya oradayım": 'Be there in 5 min',
+      'Teslim aldım, teşekkürler': 'Picked it up, thanks!',
     };
 
     const FULL_EN_PHRASES = [
@@ -2826,7 +2837,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v47)', 'Var mı? complete feature guide (v47)'],
+      ['Var mı? güncel özellik rehberi (v48)', 'Var mı? complete feature guide (v48)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -2866,6 +2877,8 @@
       ['Beceri listenden çıkarıldı.', 'Removed from your skills.'],
       ['rafına eklendi!', 'added to your shelf!'],
       ['12. Beceri Köşesi, Hava Durumu İpucu & Mevsimlik Raf', '12. Skills Corner, Weather Tip & Seasonal Picks'],
+      ['Teslim özeti panoya kopyalandı!', 'Handover summary copied!'],
+      ['13. Acil/Arıza Numaraları, Teslim Özeti & Hızlı Sohbet', '13. Utility Numbers, Handover Summary & Quick Replies'],
       [' dk önce', 'm ago'],
       [' sa önce', 'h ago'],
       ['Az önce', 'Just now'],
@@ -3675,7 +3688,7 @@
                   ` : ''}
 
                   <div class="chip-scroll">
-                    ${QUICK_MESSAGES.slice(0, 3).map(msg => `
+                    ${['Kaçta uygunsun?', 'Aşağı iniyorum', "5 dk'ya oradayım", 'Teslim aldım, teşekkürler'].map(msg => `
                       <button type="button" data-quick-msg="${escapeHtml(msg)}" data-msg-id="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-[#ece8df] text-[#1c2520] text-[11.5px] font-semibold flex-shrink-0">
                         ${escapeHtml(msg)}
                       </button>
@@ -3692,6 +3705,11 @@
                       <i data-lucide="send" class="w-4 h-4"></i>
                     </button>
                   </form>
+
+                  <button type="button" data-copy-loan-summary="${escapeHtml(item.id)}" class="w-full py-2 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] text-[11.5px] font-bold inline-flex items-center justify-center gap-1.5 mt-1 active:scale-[0.99] transition">
+                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                    <span>Teslim Özeti Kopyala</span>
+                  </button>
 
                   <div class="grid grid-cols-2 gap-2 pt-1">
                     <button type="button" data-cancel-loan="${escapeHtml(item.id)}" class="btn-soft py-2 text-[12px]">${item.status === 'borrowed' ? 'Sorun Bildir' : 'İçime sinmedi · Çık'}</button>
@@ -4583,7 +4601,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v47)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v48)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -4639,6 +4657,10 @@
                   <div class="font-bold text-[#1c2520] mb-0.5">12. Beceri Köşesi, Hava Durumu İpucu &amp; Mevsimlik Raf</div>
                   <div class="text-[#66706a]"><strong>Profil</strong>de tamir/beceri etiketlerini seçip komşularla yardımlaşabilir, mevsime uygun <strong>Mevsimlik Öneriler</strong>den tek tıkla rafına eşya ekleyebilirsin. <strong>+ Eşya Sor</strong> ekranında buluşma noktası için anlık hava durumu ipucu otomatik görünür.</div>
                 </div>
+                <div class="card p-3">
+                  <div class="font-bold text-[#1c2520] mb-0.5">13. Acil/Arıza Numaraları, Teslim Özeti &amp; Hızlı Sohbet</div>
+                  <div class="text-[#66706a]"><strong>Güvenlik Kalkanı</strong>nda <strong>112, 186, 185, 187 ve 153</strong> tek dokunuşla aranabilir. Aktif ödünç kartından <strong>Teslim Özeti Kopyala</strong> ile anlaşma özetini paylaşabilir ve hazır sohbet baloncuklarıyla klavyesiz mesaj atabilirsin.</div>
+                </div>
               </div>
               <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[13.5px] mt-3">Anladım, Kapat</button>
             </div>
@@ -4679,6 +4701,25 @@
                     <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.newAccountSim ? 'translate-x-5' : 'translate-x-0'}"></div>
                   </button>
                 </div>
+              </div>
+
+              <div class="text-[11px] font-bold uppercase tracking-wider text-[#66706a] mb-2">Acil &amp; Arıza Numaraları</div>
+              <div class="grid grid-cols-2 gap-2 mb-3 text-[11.5px]">
+                <a href="tel:112" class="card px-3 py-2 flex items-center justify-between font-bold text-[#b42318]">
+                  <span>Acil (Tümü)</span><span>112</span>
+                </a>
+                <a href="tel:186" class="card px-3 py-2 flex items-center justify-between font-bold text-[#1c2520]">
+                  <span>Elektrik Arıza</span><span class="text-[#2f6f4e]">186</span>
+                </a>
+                <a href="tel:185" class="card px-3 py-2 flex items-center justify-between font-bold text-[#1c2520]">
+                  <span>Su Arıza</span><span class="text-[#2f6f4e]">185</span>
+                </a>
+                <a href="tel:187" class="card px-3 py-2 flex items-center justify-between font-bold text-[#1c2520]">
+                  <span>Doğalgaz Arıza</span><span class="text-[#a8652e]">187</span>
+                </a>
+                <a href="tel:153" class="card px-3 py-2 col-span-2 flex items-center justify-between font-bold text-[#1c2520]">
+                  <span>Belediye / Beyaz Masa</span><span class="text-[#2f6f4e]">153</span>
+                </a>
               </div>
 
               <div class="text-[11px] font-bold uppercase tracking-wider text-[#66706a] mb-2">Aktif Korumalar</div>
@@ -7039,6 +7080,27 @@
         state.noticeFilter = nfBtn.dataset.noticeFilter || 'all';
         saveState();
         render();
+        return;
+      }
+      const sumBtn = e.target.closest('[data-copy-loan-summary]');
+      if (sumBtn) {
+        e.preventDefault();
+        const item = (state.requests || []).find(r => r.id === sumBtn.dataset.copyLoanSummary);
+        if (item) {
+          const meta = parseOfferNoteMeta(item.offerNote);
+          const nowStr = new Date().toLocaleString(state.lang === 'en' ? 'en-US' : 'tr-TR');
+          const summary = state.lang === 'en'
+            ? `Var mı? Handover Summary\nItem: ${item.title}\nCondition: ${meta.condition || 'Good'}\nCounterparty: ${item.owner || 'Neighbor'}\nMeeting Point: ${item.meetingPoint || '-'}\nDuration: ${item.duration || '-'}\nDate: ${nowStr}`
+            : `Var mı? Kısa Teslim Özeti\nEşya: ${item.title}\nDurum: ${meta.condition || 'İyi'}\nKarşı taraf: ${item.owner || 'Komşu'}\nBuluşma noktası: ${item.meetingPoint || '-'}\nSüre: ${item.duration || '-'}\nTarih: ${nowStr}`;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(summary).then(() => {
+              playFeedback('success');
+              showToast('Teslim özeti panoya kopyalandı!');
+            }).catch(() => showToast(summary));
+          } else {
+            showToast(summary);
+          }
+        }
         return;
       }
       const skBtn = e.target.closest('[data-toggle-skill]');
