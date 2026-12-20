@@ -1398,6 +1398,7 @@
 
     function isShelfItemBorrowed(si) {
       if (!si || !si.title) return false;
+      if (si.isMine && state.vacationMode) return true;
       const key = String(si.title).trim().toLowerCase();
       return (state.requests || []).some(r =>
         r && (r.status === 'matched' || r.status === 'borrowed') &&
@@ -2578,13 +2579,13 @@
                         ${item.status === 'borrowed'
                           ? (item.isMine
                               ? (returnProof
-                                  ? `<span class="px-2 py-0.5 rounded-md bg-[#f6ede4] text-[#a8652e] text-[10.5px] font-mono font-bold">İade Kodu: ${escapeHtml(item.returnPin || '7319')}</span>`
+                                  ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#f6ede4] text-[#a8652e] text-[10.5px] font-mono font-bold">İade Kodu: ${escapeHtml(item.returnPin || '7319')}<button type="button" data-show-pin-qr="${escapeHtml(item.returnPin || '7319')}" data-qr-title="${escapeHtml(item.title + ' · İade Kodu')}" class="ml-0.5 px-1 rounded bg-white/80 text-[9.5px] font-sans font-extrabold">QR</button></span>`
                                   : `<span class="px-2 py-0.5 rounded-md bg-[#fef3f2] text-[#b42318] text-[10.5px] font-semibold">İade fotoğrafı gerekli</span>`)
                               : (returnProof
                                   ? `<span class="px-2 py-0.5 rounded-md bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-semibold">İade fotoğrafı geldi</span>`
                                   : `<span class="px-2 py-0.5 rounded-md bg-[#f6ede4] text-[#a8652e] text-[10.5px] font-semibold">İade fotoğrafı bekleniyor</span>`))
                           : (!item.isMine
-                              ? `<span class="px-2 py-0.5 rounded-md bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-mono font-bold">Veriş Kodu: ${escapeHtml(item.pin || '4821')}</span>`
+                              ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-mono font-bold">Veriş Kodu: ${escapeHtml(item.pin || '4821')}<button type="button" data-show-pin-qr="${escapeHtml(item.pin || '4821')}" data-qr-title="${escapeHtml(item.title + ' · Veriş Kodu')}" class="ml-0.5 px-1 rounded bg-white/80 text-[9.5px] font-sans font-extrabold">QR</button></span>`
                               : `<span class="px-2 py-0.5 rounded-md bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-semibold">Alış Kodu bekleniyor</span>`)
                         }
                       </div>
@@ -2604,7 +2605,7 @@
                     <div class="rounded-xl p-2 bg-[#f7f5f0] border border-black/5 flex items-center gap-2.5">
                       <img src="${escapeHtml(item.offerPhotoUrl)}" alt="Veriş öncesi fotoğraf" class="w-11 h-11 rounded-lg object-cover border border-black/10 flex-shrink-0 cursor-zoom-in" data-lightbox-kind="offer" data-lightbox-id="${escapeHtml(item.id)}" />
                       <div class="min-w-0 flex-1">
-                        <div class="text-[11.5px] font-bold text-[#1c2520]">Veriş Öncesi Fotoğrafı</div>
+                        <div class="text-[11.5px] font-bold text-[#1c2520]">Veriş Öncesi &amp; Kullanım İpucu</div>
                         <div class="text-[10.5px] text-[#66706a] truncate">${item.offerNote ? escapeHtml(item.offerNote) : 'İade ederken karşılaştırmak için dokun'}</div>
                       </div>
                     </div>
@@ -2971,6 +2972,17 @@
           </div>
           <button id="toggle-dark-mode-btn" type="button" class="w-11 h-6 rounded-full p-0.5 flex-shrink-0 transition ${state.darkMode ? 'bg-[#2f6f4e]' : 'bg-[#d5d1c8]'}">
             <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.darkMode ? 'translate-x-5' : 'translate-x-0'}"></div>
+          </button>
+        </div>
+
+        <!-- Tatil / Meşgul Modu Anahtarı -->
+        <div class="card p-3.5 mt-3 flex items-center justify-between gap-2.5">
+          <div>
+            <div class="text-[13px] font-bold text-[#1c2520]">Tatil / Meşgul Modu</div>
+            <div class="text-[11px] text-[#66706a]">Açıkken hazır rafındaki eşyalar "Müsait değil" görünür</div>
+          </div>
+          <button id="toggle-vacation-btn" type="button" class="w-11 h-6 rounded-full p-0.5 flex-shrink-0 transition ${state.vacationMode ? 'bg-[#a8652e]' : 'bg-[#d5d1c8]'}">
+            <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.vacationMode ? 'translate-x-5' : 'translate-x-0'}"></div>
           </button>
         </div>
 
@@ -3341,12 +3353,40 @@
                 <div>
                   <label for="offer-note-input" class="text-[12px] font-bold text-[#1c2520] block mb-1">Kısa Not (İsteğe bağlı)</label>
                   <textarea id="offer-note-input" rows="2" maxlength="140" placeholder="Örn: Yıldız uçlu, şarjı dolu, temiz durumda..." class="w-full bg-[#f7f5f0] border border-black/10 rounded-xl px-3 py-2 text-[13px] focus:outline-none focus:border-[#2f6f4e]">${escapeHtml(pendingOfferNote)}</textarea>
+                  <div class="chip-scroll mt-1.5">
+                    ${['Şarjı/pili dolu', 'Nazik kullan lütfen', 'Temiz iade et', 'Yedek uç/parça var'].map(tip => `<button type="button" data-usage-tip="${escapeHtml(tip)}" class="px-2.5 py-1 rounded-full bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-semibold flex-shrink-0">+ ${escapeHtml(tip)}</button>`).join('')}
+                  </div>
                 </div>
 
                 <button id="submit-offer-btn" type="button" class="btn-primary w-full py-3.5 text-[14.5px] ${!pendingOfferPhoto ? 'opacity-60' : ''}">
                   ${pendingOfferPhoto ? 'Fotoğrafı Gönder & Bende Var De' : 'Önce Fotoğraf Seç (Zorunlu)'}
                 </button>
               </div>
+            </div>
+          </div>
+        `;
+      } else if (activeModal.type === 'pinQr') {
+        const pin = activeModal.pin || '';
+        const qTitle = activeModal.title || 'Teslim Kodu';
+        const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=' + encodeURIComponent('VARMI-PIN:' + pin);
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel text-center">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center justify-between mb-3 text-left">
+                <div>
+                  <h2 class="text-[17px] font-extrabold">${escapeHtml(qTitle)}</h2>
+                  <p class="text-[11.5px] text-[#66706a]">Karşı tarafa QR kodu göster veya 4 haneli kodu söyle.</p>
+                </div>
+                <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="bg-white rounded-2xl p-4 inline-flex flex-col items-center border border-black/10 shadow-sm">
+                <img src="${qrUrl}" alt="Teslim QR Kodu" class="w-48 h-48 rounded-xl" />
+                <div class="font-mono text-[28px] font-extrabold tracking-[0.2em] text-[#1c2520] mt-2">${escapeHtml(pin)}</div>
+              </div>
+              <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[13.5px] mt-4">Kapat</button>
             </div>
           </div>
         `;
@@ -3360,7 +3400,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v41)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v42)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -3382,7 +3422,7 @@
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">4. Güvenlik Kalkanı &amp; 4 Haneli Kodlar</div>
-                  <div class="text-[#66706a]">Teslimde <strong>Veriş Kodu</strong>, iadede <strong>İade Kodu</strong> kullanılır. Aktif ödünçlerde 10 dk check-in sayacı, yakınımla paylaş ve 112 Acil butonu hep hazırdır.</div>
+                  <div class="text-[#66706a]">Teslimde <strong>Veriş Kodu</strong>, iadede <strong>İade Kodu</strong> veya yanındaki <strong>QR</strong> kodu kullanılır. Paket talepler, <strong>Tatil/Meşgul Modu</strong>, kullanım ipucu çipleri, 10 dk check-in sayacı ve 112 Acil butonu hep hazırdır.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">5. Adil Otomatik İhlal &amp; İtiraz Sistemi</div>
@@ -3675,6 +3715,14 @@
                       { t: 'Ütü', c: 'Ev' },
                       { t: 'Çadır', c: 'Kamp' }
                     ].map(tpl => `<button type="button" data-tpl-title="${escapeHtml(tpl.t)}" data-tpl-cat="${escapeHtml(tpl.c)}" class="px-2.5 py-1 rounded-full bg-[#e6f0ea] text-[#2f6f4e] text-[11px] font-semibold flex-shrink-0">+ ${escapeHtml(tpl.t)}</button>`).join('')}
+                  </div>
+                  <div class="text-[10.5px] font-bold text-[#66706a] mt-2 mb-1">Paket / Çoklu İhtiyaç Listesi</div>
+                  <div class="chip-scroll">
+                    ${[
+                      { t: 'Ev Tamir Seti', c: 'Alet', n: 'İhtiyaç: Matkap + dübel + tornavida' },
+                      { t: 'Kamp Seti', c: 'Kamp', n: 'İhtiyaç: Çadır + fener + termos' },
+                      { t: 'Temizlik Seti', c: 'Ev', n: 'İhtiyaç: Ütü + buharlı / fırça' }
+                    ].map(pk => `<button type="button" data-pack-title="${escapeHtml(pk.t)}" data-pack-cat="${escapeHtml(pk.c)}" data-pack-note="${escapeHtml(pk.n)}" class="px-2.5 py-1 rounded-full bg-[#f6ede4] text-[#a8652e] text-[10.5px] font-semibold flex-shrink-0">📦 ${escapeHtml(pk.t)}</button>`).join('')}
                   </div>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
@@ -5536,6 +5584,52 @@
             nEl.value = (cur ? cur + ' · ' : '') + tag;
           }
         }
+        return;
+      }
+      const qrBtn = e.target.closest('[data-show-pin-qr]');
+      if (qrBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        activeModal = { type: 'pinQr', pin: qrBtn.dataset.showPinQr, title: qrBtn.dataset.qrTitle };
+        renderModal();
+        return;
+      }
+      const vacBtn = e.target.closest('#toggle-vacation-btn');
+      if (vacBtn) {
+        e.preventDefault();
+        state.vacationMode = !state.vacationMode;
+        saveState();
+        render();
+        showToast(state.vacationMode ? 'Tatil/meşgul modu açıldı — rafın geçici olarak kapatıldı.' : 'Tatil modu kapatıldı — rafın tekrar müsait.');
+        return;
+      }
+      const utBtn = e.target.closest('[data-usage-tip]');
+      if (utBtn) {
+        e.preventDefault();
+        const ta = document.getElementById('offer-note-input');
+        if (ta) {
+          const tip = utBtn.dataset.usageTip;
+          if (!ta.value.includes(tip)) {
+            const cur = ta.value.trim();
+            ta.value = (cur ? cur + ' · ' : '') + tip;
+            pendingOfferNote = ta.value;
+          }
+        }
+        return;
+      }
+      const pkBtn = e.target.closest('[data-pack-title]');
+      if (pkBtn) {
+        e.preventDefault();
+        const tEl = document.getElementById('new-title');
+        const cEl = document.getElementById('new-category');
+        const nEl = document.getElementById('new-note');
+        if (tEl) tEl.value = pkBtn.dataset.packTitle || '';
+        if (cEl && pkBtn.dataset.packCat) {
+          const wanted = pkBtn.dataset.packCat;
+          const opt = Array.from(cEl.options).find(o => o.value === wanted);
+          if (opt) cEl.value = wanted;
+        }
+        if (nEl && pkBtn.dataset.packNote) nEl.value = pkBtn.dataset.packNote;
         return;
       }
       const hvBtn = e.target.closest('[data-home-view]');
