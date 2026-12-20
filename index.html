@@ -1648,6 +1648,7 @@
       availability: { enabled: true, weekdays: '18:30–21:00', weekends: '10:00–21:00' },
       noticeFilter: 'all',
       neighborSkills: [],
+      weeklyPoll: { myVote: '', counts: { Alet: 4, Ev: 2, Mutfak: 1, Kamp: 2 } },
       notices: [
         { id: 'notice-sample-1', tag: 'İyilik', text: "19:00'da markete çıkıyorum, ufak bir şey lazım olan yazabilir.", author: 'Mahalle Panosu', createdAt: Date.now() - 18 * 60 * 1000, isMine: false, expiresHours: 6 },
         { id: 'notice-sample-2', tag: 'Ücretsiz', text: '3 adet temiz taşınma kolisi var, kapı önünden alabilirsiniz.', author: 'Apartman İyiliği', createdAt: Date.now() - 75 * 60 * 1000, isMine: false, expiresHours: 24 }
@@ -2319,6 +2320,42 @@
       } catch (e) {}
     }
 
+    function renderContactlessBadge(rawNote) {
+      if (!String(rawNote || '').includes('[Temassız]')) return '';
+      return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#e0f2fe] text-[#075985]">🚪 Temassız</span>`;
+    }
+
+    function renderWeeklyPollHtml() {
+      const wp = (state && state.weeklyPoll) ? state.weeklyPoll : { myVote: '', counts: { Alet: 4, Ev: 2, Mutfak: 1, Kamp: 2 } };
+      const counts = wp.counts || { Alet: 0, Ev: 0, Mutfak: 0, Kamp: 0 };
+      const opts = ['Alet', 'Ev', 'Mutfak', 'Kamp'];
+      const total = opts.reduce((s, k) => s + Number(counts[k] || 0), 0) || 1;
+      return `
+        <div class="card p-3 mb-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11.5px] font-extrabold text-[#1c2520]">Bu hafta en çok ne lazım?</span>
+            <span class="text-[10px] font-semibold text-[#66706a]">${total} oy</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            ${opts.map(opt => {
+              const cnt = Number(counts[opt] || 0);
+              const pct = Math.round((cnt / total) * 100);
+              const active = wp.myVote === opt;
+              return `
+                <button type="button" data-poll-vote="${opt}" class="relative overflow-hidden rounded-xl border px-2.5 py-1.5 text-left transition ${active ? 'border-[#2f6f4e] bg-[#e6f0ea]' : 'border-black/10 bg-[#f7f5f0]'}">
+                  <div class="absolute inset-y-0 left-0 ${active ? 'bg-[#2f6f4e]/15' : 'bg-black/5'}" style="width:${pct}%"></div>
+                  <div class="relative flex items-center justify-between text-[11px] font-bold text-[#1c2520]">
+                    <span>${active ? '✓ ' : ''}${opt}</span>
+                    <span class="text-[10px] text-[#66706a]">${pct}%</span>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
     function estimateItemCo2Kg(title, category) {
       const t = String(title || '').toLowerCase();
       if (/vida|dübel|çivi|somun|bant|pil/.test(t)) return 0.5;
@@ -2818,6 +2855,11 @@
       'Aşağı iniyorum': 'Coming downstairs',
       "5 dk'ya oradayım": 'Be there in 5 min',
       'Teslim aldım, teşekkürler': 'Picked it up, thanks!',
+      '🚪 Temassız': '🚪 Contactless',
+      '🚪 Temassız teslim': '🚪 Contactless handover',
+      'Kapıya bırak & fotoğraf at': 'Leave at door & send photo',
+      'Bu hafta en çok ne lazım?': 'Most needed this week?',
+      'Bakım notu': 'Maintenance note',
     };
 
     const FULL_EN_PHRASES = [
@@ -2837,7 +2879,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v48)', 'Var mı? complete feature guide (v48)'],
+      ['Var mı? güncel özellik rehberi (v49)', 'Var mı? complete feature guide (v49)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -2879,6 +2921,9 @@
       ['12. Beceri Köşesi, Hava Durumu İpucu & Mevsimlik Raf', '12. Skills Corner, Weather Tip & Seasonal Picks'],
       ['Teslim özeti panoya kopyalandı!', 'Handover summary copied!'],
       ['13. Acil/Arıza Numaraları, Teslim Özeti & Hızlı Sohbet', '13. Utility Numbers, Handover Summary & Quick Replies'],
+      ['Oyun kaydedildi!', 'Vote recorded!'],
+      ['Bakım notu güncellendi.', 'Maintenance note updated.'],
+      ['14. Temassız Teslim, Raf Bakım Notu & Haftalık Anket', '14. Contactless Handover, Maintenance Note & Weekly Poll'],
       [' dk önce', 'm ago'],
       [' sa önce', 'h ago'],
       ['Az önce', 'Just now'],
@@ -3112,7 +3157,7 @@
               <div class="flex items-center gap-1.5 flex-wrap">
                 <h3 class="text-[16px] font-bold tracking-tight text-[#1c2520] leading-snug">${escapeHtml(item.title)}</h3>
                 ${item.verified ? `<span title="Kimlik doğrulanmış" class="inline-flex items-center text-[#2f6f4e]"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i></span>` : ''}
-                ${item.highValue ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Değerli Eşya</span>` : ''}${item.isMine ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Senin</span>` : ''}${renderScheduledBadge(item.note)}
+                ${item.highValue ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Değerli Eşya</span>` : ''}${item.isMine ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Senin</span>` : ''}${renderScheduledBadge(item.note)}${renderContactlessBadge(item.note)}
                 <button type="button" data-toggle-fav-title="${escapeHtml(item.title)}" data-toggle-fav-cat="${escapeHtml(item.category)}" class="ml-auto w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${isFavoriteTitle(item.title) ? 'bg-[#fef3f2] text-[#c25b3f]' : 'bg-[#f7f5f0] text-[#7c8580]'}" title="Favorilere ekle/çıkar" aria-label="Favori">
                   <i data-lucide="heart" class="w-3.5 h-3.5 ${isFavoriteTitle(item.title) ? 'fill-current' : ''}"></i>
                 </button>
@@ -3216,6 +3261,7 @@
 
         ${getDueSoonBannerHtml()}
         ${renderNoticeBoardHtml()}
+        ${renderWeeklyPollHtml()}
         <!-- Circle Segmented Switcher -->
         <div class="grid grid-cols-3 gap-1 p-1 bg-[#ece8df] rounded-2xl mb-3">
           ${CIRCLES.map(c => {
@@ -4173,12 +4219,20 @@
             ${(state.shelfItems || []).filter(i => i.isMine).map(i => `
               <div class="bg-white border border-black/5 rounded-xl px-3 py-2 flex items-center justify-between">
                 <div class="flex items-center gap-2 min-w-0">
-                  ${i.photoUrl ? `<img src="${escapeHtml(i.photoUrl)}" alt="${escapeHtml(i.title)}" class="w-8 h-8 rounded-lg object-cover border border-black/10 flex-shrink-0 cursor-zoom-in" data-lightbox-kind="shelf" data-lightbox-id="${escapeHtml(i.id)}" />` : `<i data-lucide="${categoryIcon(i.category)}" class="w-3.5 h-3.5 text-[#2f6f4e]"></i>`}
-                  <span class="text-[12.5px] font-semibold truncate">${escapeHtml(i.title)}</span>
+                  ${i.photoUrl ? `<img src="${escapeHtml(i.photoUrl)}" alt="${escapeHtml(i.title)}" class="w-8 h-8 rounded-lg object-cover border border-black/10 flex-shrink-0 cursor-zoom-in" data-lightbox-kind="shelf" data-lightbox-id="${escapeHtml(i.id)}" />` : `<i data-lucide="${categoryIcon(i.category)}" class="w-3.5 h-3.5 text-[#2f6f4e] flex-shrink-0"></i>`}
+                  <div class="min-w-0">
+                    <div class="text-[12.5px] font-semibold truncate">${escapeHtml(i.title)}</div>
+                    ${i.maintenanceNote ? `<div class="text-[10px] text-[#a8652e] truncate">🔧 ${escapeHtml(i.maintenanceNote)}</div>` : ''}
+                  </div>
                 </div>
-                <button type="button" data-remove-shelf="${escapeHtml(i.id)}" class="text-[#7c8580] hover:text-[#b42318] p-1" aria-label="Sil">
-                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                </button>
+                <div class="flex items-center gap-0.5 flex-shrink-0">
+                  <button type="button" data-edit-shelf-note="${escapeHtml(i.id)}" class="text-[#7c8580] hover:text-[#2f6f4e] p-1" title="Bakım notu" aria-label="Bakım notu">
+                    <i data-lucide="wrench" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button type="button" data-remove-shelf="${escapeHtml(i.id)}" class="text-[#7c8580] hover:text-[#b42318] p-1" aria-label="Sil">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
               </div>
             `).join('') || `<div class="text-[12px] text-[#66706a] py-2">Henüz hazır eşya eklemedin.</div>`}
           </div>
@@ -4601,7 +4655,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v48)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v49)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -4660,6 +4714,10 @@
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">13. Acil/Arıza Numaraları, Teslim Özeti &amp; Hızlı Sohbet</div>
                   <div class="text-[#66706a]"><strong>Güvenlik Kalkanı</strong>nda <strong>112, 186, 185, 187 ve 153</strong> tek dokunuşla aranabilir. Aktif ödünç kartından <strong>Teslim Özeti Kopyala</strong> ile anlaşma özetini paylaşabilir ve hazır sohbet baloncuklarıyla klavyesiz mesaj atabilirsin.</div>
+                </div>
+                <div class="card p-3">
+                  <div class="font-bold text-[#1c2520] mb-0.5">14. Temassız Teslim, Raf Bakım Notu &amp; Haftalık Anket</div>
+                  <div class="text-[#66706a]"><strong>+ Eşya Sor</strong>da <strong>Temassız teslim</strong> seçerek kapıya bırakmalı ödünç isteyebilir, <strong>Profil → Rafım</strong>da anahtar simgesiyle bakım/parça notu tutabilir ve ana sayfadaki mini ankette bu haftanın ihtiyacını oylayabilirsin.</div>
                 </div>
               </div>
               <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[13.5px] mt-3">Anladım, Kapat</button>
@@ -5043,6 +5101,13 @@
                 <label class="flex items-center justify-between bg-white border border-black/10 rounded-xl px-3.5 py-2.5 cursor-pointer">
                   <span class="text-[13px] font-semibold text-[#1c2520]">Acil lazım</span>
                   <input id="new-urgent" type="checkbox" class="w-4 h-4 accent-[#c25b3f]" />
+                </label>
+                <label class="flex items-center justify-between bg-[#f0f9ff] border border-[#075985]/15 rounded-xl px-3.5 py-2.5 cursor-pointer">
+                  <div>
+                    <div class="text-[12.5px] font-semibold text-[#075985]">🚪 Temassız teslim</div>
+                    <div class="text-[10.5px] text-[#525b55]">Kapıya bırak &amp; fotoğraf at</div>
+                  </div>
+                  <input id="new-contactless" type="checkbox" class="w-4 h-4 accent-[#075985]" />
                 </label>
                 <button type="submit" class="btn-primary w-full py-3.5 text-[15px]">Çevreye Sor</button>
               </form>
@@ -5648,7 +5713,9 @@
           const rawNewNote = document.getElementById('new-note').value.trim() || 'İşimi halledip sorunsuz geri bırakırım.';
           const schedEl = document.getElementById('new-schedule-dt');
           const schedFormatted = schedEl && schedEl.value ? formatDtLocalShort(schedEl.value) : '';
-          const note = schedFormatted ? ('[Planlı: ' + schedFormatted + '] ' + rawNewNote) : rawNewNote;
+          const clEl = document.getElementById('new-contactless');
+          const clPrefix = clEl && clEl.checked ? '[Temassız] ' : '';
+          const note = (schedFormatted ? ('[Planlı: ' + schedFormatted + '] ') : '') + clPrefix + rawNewNote;
           const urgent = document.getElementById('new-urgent').checked;
 
           const newReq = {
@@ -7080,6 +7147,46 @@
         state.noticeFilter = nfBtn.dataset.noticeFilter || 'all';
         saveState();
         render();
+        return;
+      }
+      const pollBtn = e.target.closest('[data-poll-vote]');
+      if (pollBtn) {
+        e.preventDefault();
+        const choice = pollBtn.dataset.pollVote;
+        if (!state.weeklyPoll) state.weeklyPoll = { myVote: '', counts: { Alet: 4, Ev: 2, Mutfak: 1, Kamp: 2 } };
+        const prev = state.weeklyPoll.myVote;
+        if (prev && state.weeklyPoll.counts[prev] > 0) state.weeklyPoll.counts[prev]--;
+        if (prev === choice) {
+          state.weeklyPoll.myVote = '';
+        } else {
+          state.weeklyPoll.myVote = choice;
+          state.weeklyPoll.counts[choice] = (Number(state.weeklyPoll.counts[choice]) || 0) + 1;
+        }
+        saveState();
+        playFeedback('tap');
+        render();
+        showToast('Oyun kaydedildi!');
+        return;
+      }
+      const mNoteBtn = e.target.closest('[data-edit-shelf-note]');
+      if (mNoteBtn) {
+        e.preventDefault();
+        const sid = mNoteBtn.dataset.editShelfNote;
+        const target = (state.shelfItems || []).find(i => i.id === sid);
+        if (target) {
+          const cur = target.maintenanceNote || '';
+          const msg = state.lang === 'en'
+            ? `Maintenance / parts note for "${target.title}":`
+            : `"${target.title}" için bakım / parça notu (boş bırakırsan silinir):`;
+          const val = window.prompt(msg, cur);
+          if (val !== null) {
+            target.maintenanceNote = val.trim();
+            saveState();
+            playFeedback('success');
+            render();
+            showToast('Bakım notu güncellendi.');
+          }
+        }
         return;
       }
       const sumBtn = e.target.closest('[data-copy-loan-summary]');
