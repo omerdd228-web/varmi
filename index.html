@@ -1657,6 +1657,7 @@
       neighborSkills: [],
       weeklyPoll: { myVote: '', counts: { Alet: 4, Ev: 2, Mutfak: 1, Kamp: 2 } },
       largeText: false,
+      createDraft: null,
       returnChecks: {},
       books: [
         { id: 'book-1', title: 'Saatleri Ayarlama Enstitüsü', author: 'Ahmet Hamdi Tanpınar', genre: 'Roman', status: 'Müsait', isMine: false },
@@ -2939,6 +2940,14 @@
       'Parçaları tam': 'All parts included',
       'Temiz durumda': 'Clean condition',
       'Şarj/kablo tam': 'Charger/cable included',
+      'Teknik Ölçü / Uç / Kablo Tipi': 'Size / Tip / Cable Type',
+      '3 Basamak': '3-Step',
+      '5 Basamak': '5-Step',
+      '6-8 mm Uç': '6-8 mm Bit',
+      'Yıldız / Düz Uç': 'Phillips / Flat Bit',
+      '📝 Kayıtlı taslağın hazır': '📝 Saved draft ready',
+      'Yükle': 'Restore',
+      'Teşekkür Kartı Gönder': 'Send Thank-You Card',
     };
 
     const FULL_EN_PHRASES = [
@@ -2958,7 +2967,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v50)', 'Var mı? complete feature guide (v50)'],
+      ['Var mı? güncel özellik rehberi (v51)', 'Var mı? complete feature guide (v51)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -3009,6 +3018,10 @@
       ['Kitap rafa eklendi!', 'Book added to library!'],
       ['Kitap kaldırıldı.', 'Book removed.'],
       ['15. Komşu Kütüphanesi, Parça Kontrolü, .ics Takvim & Büyük Yazı', '15. Neighbor Library, Checklist, .ics Calendar & Large Text'],
+      ['Taslak yüklendi!', 'Draft restored!'],
+      ['Taslak silindi.', 'Draft cleared.'],
+      ['Teşekkür kartı kopyalandı!', 'Thank-you card copied!'],
+      ['16. Teknik Ölçü Etiketleri, Taslak Kaydedici & Teşekkür Kartı', '16. Tech Spec Chips, Draft Saver & Thank-You Card'],
       [' dk önce', 'm ago'],
       [' sa önce', 'h ago'],
       ['Az önce', 'Just now'],
@@ -3907,6 +3920,10 @@
                     <i data-lucide="rotate-cw" class="w-3 h-3"></i>
                     <span>Tekrar Ödünç Sor</span>
                   </button>
+                  <button type="button" data-thanks-card-title="${escapeHtml(item.title)}" data-thanks-card-owner="${escapeHtml(item.owner || 'Komşu')}" class="mt-1.5 w-full py-1.5 rounded-xl bg-[#f6ede4] text-[#a8652e] text-[11.5px] font-bold inline-flex items-center justify-center gap-1.5 active:scale-[0.99] transition">
+                    <i data-lucide="heart" class="w-3.5 h-3.5"></i>
+                    <span>Teşekkür Kartı Gönder</span>
+                  </button>
                 </div>
               </div>
               `;
@@ -4625,6 +4642,10 @@
                   <div class="chip-scroll mt-1.5">
                     ${['Şarjı/pili dolu', 'Nazik kullan lütfen', 'Temiz iade et', 'Yedek uç/parça var'].map(tip => `<button type="button" data-usage-tip="${escapeHtml(tip)}" class="px-2.5 py-1 rounded-full bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-semibold flex-shrink-0">+ ${escapeHtml(tip)}</button>`).join('')}
                   </div>
+                  <div class="text-[10px] font-bold text-[#66706a] mt-2 mb-1">Teknik Ölçü / Uç / Kablo Tipi</div>
+                  <div class="chip-scroll">
+                    ${['Type-C', 'Lightning', '3 Basamak', '5 Basamak', '6-8 mm Uç', 'Yıldız / Düz Uç'].map(tip => `<button type="button" data-usage-tip="${escapeHtml(tip)}" class="px-2.5 py-1 rounded-full bg-[#e0f2fe] text-[#075985] text-[10.5px] font-semibold flex-shrink-0">⚙ ${escapeHtml(tip)}</button>`).join('')}
+                  </div>
                 </div>
 
                 <button id="submit-offer-btn" type="button" class="btn-primary w-full py-3.5 text-[14.5px] ${!pendingOfferPhoto ? 'opacity-60' : ''}">
@@ -4782,7 +4803,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v50)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v51)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -4849,6 +4870,10 @@
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">15. Komşu Kütüphanesi, Parça Kontrolü, .ics Takvim &amp; Büyük Yazı</div>
                   <div class="text-[#66706a]"><strong>Profil</strong>de <strong>Büyük Yazı Modu</strong>nu açabilir ve <strong>Komşu Kütüphanesi</strong>ne kitap ekleyebilirsin. Aktif ödünç kartlarında iade öncesi <strong>Parça Kontrol Listesi</strong> ve tek tıkla <strong>Takvime Ekle (.ics)</strong> butonu hazırdır.</div>
+                </div>
+                <div class="card p-3">
+                  <div class="font-bold text-[#1c2520] mb-0.5">16. Teknik Ölçü Etiketleri, Taslak Kaydedici &amp; Teşekkür Kartı</div>
+                  <div class="text-[#66706a]">Teklif verirken <strong>Type-C, 3 Basamak, 6-8 mm Uç</strong> gibi teknik etiketler seçebilir, <strong>+ Eşya Sor</strong>da yarım bıraktığın taslağı tek tıkla geri yükleyebilir ve <strong>Tamamlananlar</strong>dan kişiye özel <strong>Teşekkür Kartı</strong> gönderebilirsin.</div>
                 </div>
               </div>
               <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[13.5px] mt-3">Anladım, Kapat</button>
@@ -5135,6 +5160,15 @@
                 <span>${state.activeCircle === 'mahalle' ? 'Mahalle modunda yalnızca kamusal ve aydınlık noktalar seçilebilir.' : 'Kapalı çevre modundasın, ev içine girmeden teslim önerilir.'}</span>
               </div>
               <form id="create-form" class="space-y-3">
+                ${state.createDraft && (state.createDraft.title || state.createDraft.note || state.createDraft.hint) ? `
+                  <div id="create-draft-banner" class="rounded-xl bg-[#fef3c7] text-[#92400e] px-3 py-2 text-[11px] font-semibold flex items-center justify-between gap-2">
+                    <span>📝 Kayıtlı taslağın hazır</span>
+                    <div class="flex items-center gap-1.5 flex-shrink-0">
+                      <button type="button" id="restore-draft-btn" class="px-2 py-0.5 rounded-lg bg-[#92400e] text-white text-[10.5px] font-bold">Yükle</button>
+                      <button type="button" id="clear-draft-btn" class="px-2 py-0.5 rounded-lg bg-white/80 text-[#92400e] text-[10.5px] font-bold">Sil</button>
+                    </div>
+                  </div>
+                ` : ''}
                 <div>
                   <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Ne lazım?</label>
                   <input id="new-title" type="text" required maxlength="40" value="${escapeHtml(activeModal.prefillTitle || '')}" placeholder="Örn: Şarjlı vidalama, termos, merdiven..." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
@@ -5885,6 +5919,7 @@
           saveState();
           pendingMeetingHintPhoto = null;
           createCatUserPicked = false;
+          state.createDraft = null;
           activeModal = null;
           render();
           showToast('Güvenli noktalı talebin paylaşıldı');
@@ -7280,6 +7315,57 @@
         render();
         return;
       }
+      const restDraftBtn = e.target.closest('#restore-draft-btn');
+      if (restDraftBtn) {
+        e.preventDefault();
+        const d = state.createDraft;
+        if (d) {
+          const tEl = document.getElementById('new-title');
+          const nEl = document.getElementById('new-note');
+          const hEl = document.getElementById('new-hint');
+          const cEl = document.getElementById('new-category');
+          const dEl = document.getElementById('new-duration');
+          if (tEl && d.title) tEl.value = d.title;
+          if (nEl && d.note) nEl.value = d.note;
+          if (hEl && d.hint) hEl.value = d.hint;
+          if (cEl && d.category) cEl.value = d.category;
+          if (dEl && d.duration) dEl.value = d.duration;
+          updateSmartCategoryUI();
+          playFeedback('tap');
+          showToast('Taslak yüklendi!');
+        }
+        return;
+      }
+      const clrDraftBtn = e.target.closest('#clear-draft-btn');
+      if (clrDraftBtn) {
+        e.preventDefault();
+        state.createDraft = null;
+        saveState();
+        const b = document.getElementById('create-draft-banner');
+        if (b) b.remove();
+        showToast('Taslak silindi.');
+        return;
+      }
+      const thBtn = e.target.closest('[data-thanks-card-title]');
+      if (thBtn) {
+        e.preventDefault();
+        const title = thBtn.dataset.thanksCardTitle || 'eşya';
+        const owner = thBtn.dataset.thanksCardOwner || 'Komşu';
+        const txt = state.lang === 'en'
+          ? `Thank you so much ${owner} for lending the ${title}! You're an awesome neighbor. — Var mı?`
+          : `${owner}, "${title}" için çok teşekkür ederim! İyi ki varsın, harika komşusun. — Var mı?`;
+        if (navigator.share) {
+          navigator.share({ title: 'Var mı?', text: txt }).catch(() => {});
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(() => {
+            playFeedback('success');
+            showToast('Teşekkür kartı kopyalandı!');
+          }).catch(() => showToast(txt));
+        } else {
+          showToast(txt);
+        }
+        return;
+      }
       const ltBtn = e.target.closest('#toggle-large-text-btn');
       if (ltBtn) {
         e.preventDefault();
@@ -7562,6 +7648,21 @@
     document.addEventListener('input', (e) => {
       if (e.target && e.target.id === 'new-title') {
         updateSmartCategoryUI();
+      }
+      if (e.target && ['new-title', 'new-note', 'new-hint', 'new-category', 'new-duration'].includes(e.target.id)) {
+        const tEl = document.getElementById('new-title');
+        const nEl = document.getElementById('new-note');
+        const hEl = document.getElementById('new-hint');
+        const cEl = document.getElementById('new-category');
+        const dEl = document.getElementById('new-duration');
+        state.createDraft = {
+          title: tEl ? tEl.value : '',
+          note: nEl ? nEl.value : '',
+          hint: hEl ? hEl.value : '',
+          category: cEl ? cEl.value : '',
+          duration: dEl ? dEl.value : ''
+        };
+        saveState();
       }
     });
 
