@@ -1405,11 +1405,54 @@
       );
     }
 
+    function isNightHoursNow() {
+      const h = new Date().getHours();
+      return h >= 22 || h < 9; // 22:00 - 09:00 otomatik pencere
+    }
+
+    function isNightRestrictionNow() {
+      return Boolean(state.nightModeActive && isNightHoursNow());
+    }
+
+    function estimateItemSavings(title, category) {
+      const t = String(title || '').trim().toLowerCase();
+      // Küçük sarf malzemeleri / mutfak temel ürünleri (~20-45 TL)
+      if (/\b(vida|çivi|civi|dübel|dubel|somun|pul|civata|cıvata|iğne|igne|düğme|dugme|ataç|atac|kürdan|kurdan|tuz|şeker|seker|karabiber|pul biber|maya|kabartma|limon|sarımsak|sarimsak)\b/.test(t)) return 25;
+      if (/\b(bant|koli bandı|yapıştırıcı|yapistirici|japon|silikon|pil|ampul|poşet|poset|un|yağ|yag|süt|sut|yumurta|kahve|çay|cay|sos|sirke)\b/.test(t)) return 55;
+      // Basit el aletleri / küçük ev eşyaları (~120-260 TL)
+      if (/\b(tornavida|çekiç|cekic|pense|kargaburun|yankeski|maket|falçata|falcata|makas|zımpara|zimpara|fırça|firca|rulo|anahtar|allen|alyan|metre|mezura|su terazisi|kontrol kalemi)\b/.test(t)) return 160;
+      if (/\b(tava|tencere|rende|çırpıcı|cirpici|süzgeç|suzgec|kevgir|termos|sürahi|surahi|tepsi|kek kalıbı|kek kalibi|merdane|oklava|bıçak|bicak)\b/.test(t)) return 220;
+      // Elektronik / küçük elektrikli ev aletleri (~300-750 TL)
+      if (/\b(şarj|sarj|kablo|adaptör|adaptor|usb|type-c|lightning|hdmi|priz|uzatma|mouse|fare|klavye|kulaklık|kulaklik|powerbank)\b/.test(t)) return 320;
+      if (/\b(ütü|utu|kettle|su ısıtıcı|saç kurutma|fön|fon|maşa|masa|blender|mikser|mikrodalga|tost|tartı|baskül|baskul|lamba|fener|kafa feneri)\b/.test(t)) return 650;
+      // Büyük / değerli alet & kamp ekipmanları (~950-2400 TL)
+      if (/\b(matkap|vidalama|şarjlı matkap|darbeli|testere|dekupaj|taşlama|taslama|silikon tabancası|lehim|kompresör|kompresor|pompa)\b/.test(t)) return 1200;
+      if (/\b(merdiven|valiz|bavul|çadır|cadir|uyku tulumu|mat|kamp|mangal|sandalye|buharlı|süpürge|supurge|projeksiyon)\b/.test(t)) return 1400;
+      // Kategori bazlı gerçekçi varsayılan
+      const catDefaults = {
+        'Alet': 180,
+        'Mutfak': 140,
+        'Elektronik': 320,
+        'Ev': 180,
+        'Kamp': 650,
+        'Spor': 350,
+        'Diğer': 80
+      };
+      return catDefaults[category] || 80;
+    }
+
     function getImpactStats() {
       const done = Number((state.profile && state.profile.completedCount) || 0);
+      const doneItems = (state.requests || []).filter(r => r && r.status === 'done');
       const active = (state.requests || []).filter(r => r && (r.status === 'matched' || r.status === 'borrowed' || r.status === 'pending_approval')).length;
       const shelfCount = (state.shelfItems || []).filter(s => s && s.isMine).length;
-      const estSavings = done * 350;
+      let estSavings = 0;
+      if (doneItems.length > 0) {
+        doneItems.forEach(r => { estSavings += estimateItemSavings(r.title, r.category); });
+      } else if (done > 0) {
+        // Eski tamamlananlar için abartılı 350 TL yerine makul 120 TL ortalama
+        estSavings = done * 120;
+      }
       const nextTarget = done < 6 ? 6 : (done < 11 ? 11 : done);
       const progressPct = done >= 11 ? 100 : Math.min(100, Math.round((done / nextTarget) * 100));
       const nextLabel = done < 6 ? `Sv.2'ye ${6 - done} teslim kaldı` : (done < 11 ? `Sv.3'e ${11 - done} teslim kaldı` : 'En yüksek seviyedesin!');
@@ -2054,11 +2097,11 @@
       const isPendingOffer = item.status === 'pending_approval';
       const isMatched = item.status === 'matched' || item.status === 'borrowed';
       const isDone = item.status === 'done';
-      const nightLocked = state.nightModeActive && item.circle === 'mahalle' && item.status === 'open' && !item.isMine;
+      const nightLocked = isNightRestrictionNow() && item.circle === 'mahalle' && item.status === 'open' && !item.isMine;
       const tier = getTrustLevel();
       const tierLocked = Boolean(item.highValue && !tier.canHighValue && item.status === 'open' && !item.isMine);
 
-      let actionLabel = nightLocked ? 'Gece Kısıtlı (22:00–08:00)' : tierLocked ? 'Seviye 2+ Gerekli (6 teslim)' : 'Bende var';
+      let actionLabel = nightLocked ? 'Gece Kısıtlı (22:00–09:00)' : tierLocked ? 'Seviye 2+ Gerekli (6 teslim)' : 'Bende var';
       let actionClass = 'btn-soft w-full py-2 text-[13px]';
       if (item.isMine && item.status === 'open') {
         actionLabel = 'Talebi Yönet';
@@ -2176,15 +2219,20 @@
           }).join('')}
         </div>
 
-        ${state.nightModeActive && state.activeCircle === 'mahalle' ? `
+        ${isNightRestrictionNow() && state.activeCircle === 'mahalle' ? `
           <div class="shield-banner p-3.5 mb-3 flex items-start gap-2.5">
             <i data-lucide="moon" class="w-4 h-4 text-[#7fd1a4] flex-shrink-0 mt-0.5"></i>
             <div class="text-[12px] leading-snug">
               <div class="font-bold">Gece Güvenlik Kısıtlaması Aktif</div>
-              <div class="text-white/75 mt-0.5">22:00–08:00 arası açık mahalle eşleşmesi kapalıdır. Sadece Apartman ve Arkadaşlar sekmesi açıktır.</div>
+              <div class="text-white/75 mt-0.5">22:00–09:00 arası açık mahalle eşleşmesi otomatik kilitlenir. Sabah 09:00'da tekrar açılır.</div>
             </div>
           </div>
-        ` : ''}
+        ` : (state.nightModeActive && state.activeCircle === 'mahalle' ? `
+          <div class="rounded-2xl px-3 py-2 mb-3 bg-[#e6f0ea] text-[#2f6f4e] text-[11.5px] font-semibold flex items-center gap-2">
+            <i data-lucide="moon" class="w-3.5 h-3.5 flex-shrink-0"></i>
+            <span>Otomatik gece modu açık · Akşam 22:00'de kilitlenir, sabah 09:00'da açılır.</span>
+          </div>
+        ` : '')}
 
         ${(() => {
           const st = getAccountStanding();
@@ -2199,7 +2247,7 @@
           }
           return '';
         })()}
-        <button id="open-create-btn" type="button" class="btn-primary w-full py-3.5 text-[15px] flex items-center justify-center gap-2 shadow-sm" ${(state.nightModeActive && state.activeCircle === 'mahalle') || !getAccountStanding().canAct ? 'disabled' : ''}>
+        <button id="open-create-btn" type="button" class="btn-primary w-full py-3.5 text-[15px] flex items-center justify-center gap-2 shadow-sm" ${(isNightRestrictionNow() && state.activeCircle === 'mahalle') || !getAccountStanding().canAct ? 'disabled' : ''}>
           <i data-lucide="plus" class="w-4 h-4"></i>
           <span>Eşya Sor</span>
         </button>
@@ -2789,7 +2837,7 @@
           </div>
           <div class="flex items-center justify-between text-[12.5px] pt-2 border-t border-black/5">
             <div>
-              <div class="font-semibold text-[#1c2520]">Gece Modu (22:00–08:00)</div>
+              <div class="font-semibold text-[#1c2520]">Gece Modu (22:00–09:00)</div>
               <div class="text-[#66706a] text-[11.5px]">Açık mahalle eşleşmesini kısıtla</div>
             </div>
             <button id="night-toggle-btn" type="button" class="w-11 h-6 rounded-full p-0.5 transition ${state.nightModeActive ? 'bg-[#1c2520]' : 'bg-[#d5d1c8]'}">
@@ -2941,7 +2989,7 @@
       if (activeModal.type === 'detail') {
         const item = state.requests.find(r => r.id === activeModal.id);
         if (!item) { activeModal = null; root.innerHTML = ''; return; }
-        const nightLocked = state.nightModeActive && item.circle === 'mahalle' && item.status === 'open' && !item.isMine;
+        const nightLocked = isNightRestrictionNow() && item.circle === 'mahalle' && item.status === 'open' && !item.isMine;
         const tierLocked = Boolean(item.highValue && !getTrustLevel().canHighValue && item.status === 'open' && !item.isMine);
         const canAccept = item.status === 'open' && !item.isMine && !nightLocked && !tierLocked;
         const canComplete = item.status === 'matched' || item.status === 'borrowed';
@@ -3073,7 +3121,7 @@
                   </div>
                 ` : nightLocked ? `
                   <button type="button" disabled class="btn-soft w-full py-3 text-[13.5px]">
-                    Gece 22:00–08:00 arası açık eşleşme kapalı
+                    Gece 22:00–09:00 arası açık eşleşme kapalı
                   </button>
                 ` : tierLocked ? `
                   <button type="button" disabled class="btn-soft w-full py-3 text-[13px]">
@@ -3167,7 +3215,7 @@
                 <div class="flex items-center justify-between gap-2.5">
                   <div>
                     <div class="text-[13px] font-bold text-[#1c2520]">Gece Kısıtlaması</div>
-                    <div class="text-[11.5px] text-[#66706a]">22:00–08:00 açık mahalleyi kilitler</div>
+                    <div class="text-[11.5px] text-[#66706a]">22:00–09:00 açık mahalleyi kilitler</div>
                   </div>
                   <button id="modal-night-toggle" type="button" class="w-11 h-6 rounded-full p-0.5 flex-shrink-0 transition ${state.nightModeActive ? 'bg-[#1c2520]' : 'bg-[#d5d1c8]'}">
                     <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.nightModeActive ? 'translate-x-5' : 'translate-x-0'}"></div>
@@ -3697,7 +3745,7 @@
           state.nightModeActive = !state.nightModeActive;
           saveState();
           render();
-          showToast(state.nightModeActive ? 'Gece kısıtlaması açıldı (22:00–08:00)' : 'Gece kısıtlaması kapatıldı');
+          showToast(state.nightModeActive ? (isNightHoursNow() ? 'Gece modu aktif — 09:00\'a kadar kilitli' : 'Otomatik gece modu planlandı (22:00–09:00)') : 'Otomatik gece modu kapatıldı');
         });
       }
 
@@ -4612,7 +4660,7 @@
           state.nightModeActive = !state.nightModeActive;
           saveState();
           render();
-          showToast(state.nightModeActive ? 'Gece kısıtlaması açıldı' : 'Gece kısıtlaması kapatıldı');
+          showToast(state.nightModeActive ? (isNightHoursNow() ? 'Gece modu aktif — 09:00\'a kadar kilitli' : 'Otomatik gece modu planlandı (22:00–09:00)') : 'Otomatik gece modu kapatıldı');
         });
       }
 
@@ -5247,6 +5295,16 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && lightboxOpen) closeLightbox(false);
     });
+
+    let lastNightLockState = isNightRestrictionNow();
+    setInterval(() => {
+      const nowLocked = isNightRestrictionNow();
+      if (nowLocked !== lastNightLockState) {
+        lastNightLockState = nowLocked;
+        render();
+        showToast(nowLocked ? 'Saat 22:00 — Gece güvenlik kilidi otomatik açıldı.' : 'Saat 09:00 — Uygulama tekrar eşleşmeye açıldı.');
+      }
+    }, 30000);
   </script>
 </body>
 </html>
