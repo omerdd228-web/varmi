@@ -1405,6 +1405,17 @@
       );
     }
 
+    function getImpactStats() {
+      const done = Number((state.profile && state.profile.completedCount) || 0);
+      const active = (state.requests || []).filter(r => r && (r.status === 'matched' || r.status === 'borrowed' || r.status === 'pending_approval')).length;
+      const shelfCount = (state.shelfItems || []).filter(s => s && s.isMine).length;
+      const estSavings = done * 350;
+      const nextTarget = done < 6 ? 6 : (done < 11 ? 11 : done);
+      const progressPct = done >= 11 ? 100 : Math.min(100, Math.round((done / nextTarget) * 100));
+      const nextLabel = done < 6 ? `Sv.2'ye ${6 - done} teslim kaldı` : (done < 11 ? `Sv.3'e ${11 - done} teslim kaldı` : 'En yüksek seviyedesin!');
+      return { done, active, shelfCount, estSavings, progressPct, nextLabel };
+    }
+
     function getEarnedBadges() {
       const done = Number((state.profile && state.profile.completedCount) || 0);
       const hasPhoto = (state.requests || []).some(r => r && ((r.isMine && r.photoUrl) || (r.offerById && currentUser && r.offerById === currentUser.id && r.offerPhotoUrl))) ||
@@ -2677,6 +2688,42 @@
             </span>
           </div>
         </div>
+
+        <!-- Paylaşım Etkim / İstatistikler Kartı -->
+        ${(() => {
+          const st = getImpactStats();
+          return `
+            <div class="card p-4 mt-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-[13.5px] font-bold text-[#1c2520]">Paylaşım Etkim</h3>
+                <span class="text-[11px] font-semibold text-[#2f6f4e]">Canlı özet</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="rounded-xl bg-[#f7f5f0] p-2.5">
+                  <div class="text-[18px] font-extrabold text-[#1c2520]">${st.done}</div>
+                  <div class="text-[10.5px] text-[#66706a] font-medium">Tamamlanan</div>
+                </div>
+                <div class="rounded-xl bg-[#f7f5f0] p-2.5">
+                  <div class="text-[18px] font-extrabold text-[#1c2520]">${st.active}</div>
+                  <div class="text-[10.5px] text-[#66706a] font-medium">Aktif</div>
+                </div>
+                <div class="rounded-xl bg-[#e6f0ea] p-2.5">
+                  <div class="text-[16px] font-extrabold text-[#2f6f4e]">${st.estSavings.toLocaleString('tr-TR')} ₺</div>
+                  <div class="text-[10px] text-[#2f6f4e] font-semibold">Tahmini tasarruf</div>
+                </div>
+              </div>
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="text-[#66706a]">Seviye ilerlemesi</span>
+                  <span class="font-semibold text-[#2f6f4e]">${escapeHtml(st.nextLabel)}</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-[#ece8df] overflow-hidden">
+                  <div class="h-full rounded-full bg-[#2f6f4e] transition-all" style="width:${st.progressPct}%"></div>
+                </div>
+              </div>
+            </div>
+          `;
+        })()}
 
         <!-- Rozetler Kartı -->
         <div class="card p-4 mt-4 space-y-2.5">
