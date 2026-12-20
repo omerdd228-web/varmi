@@ -357,6 +357,19 @@
     input[type="range"] {
       accent-color: var(--green);
     }
+
+    body.dark-mode { background: #111714 !important; color: #e8eee9 !important; }
+    body.dark-mode #app-shell, body.dark-mode #app-content { background: #111714 !important; color: #e8eee9 !important; }
+    body.dark-mode .card { background: #1a231e !important; border-color: rgba(255,255,255,0.08) !important; color: #e8eee9 !important; }
+    body.dark-mode .nav-bar { background: rgba(20,27,23,0.96) !important; border-top-color: rgba(255,255,255,0.09) !important; }
+    body.dark-mode .sheet-panel { background: #161f1a !important; color: #e8eee9 !important; }
+    body.dark-mode .text-\[\#1c2520\] { color: #e8eee9 !important; }
+    body.dark-mode .text-\[\#66706a\], body.dark-mode .text-\[\#525b55\] { color: #a7b3ab !important; }
+    body.dark-mode .bg-white { background-color: #1f2a24 !important; color: #e8eee9 !important; }
+    body.dark-mode .bg-\[\#f7f5f0\], body.dark-mode .bg-\[\#ece8df\] { background-color: #243029 !important; color: #dbe3dd !important; }
+    body.dark-mode .pill-muted { background-color: #243029 !important; color: #e8eee9 !important; border-color: rgba(255,255,255,0.1) !important; }
+    body.dark-mode input, body.dark-mode textarea, body.dark-mode select { background-color: #1f2a24 !important; color: #e8eee9 !important; border-color: rgba(255,255,255,0.12) !important; }
+    body.dark-mode .btn-soft { background-color: #243029 !important; color: #e8eee9 !important; border-color: rgba(255,255,255,0.1) !important; }
   </style>
 </head>
 <body>
@@ -1379,6 +1392,33 @@
       try { localStorage.setItem(DEVICE_BAN_KEY, '1'); } catch (e) {}
     }
 
+    function applyDarkMode() {
+      try { document.body.classList.toggle('dark-mode', Boolean(state.darkMode)); } catch (e) {}
+    }
+
+    function isShelfItemBorrowed(si) {
+      if (!si || !si.title) return false;
+      const key = String(si.title).trim().toLowerCase();
+      return (state.requests || []).some(r =>
+        r && (r.status === 'matched' || r.status === 'borrowed') &&
+        String(r.title || '').trim().toLowerCase() === key
+      );
+    }
+
+    function getEarnedBadges() {
+      const done = Number((state.profile && state.profile.completedCount) || 0);
+      const hasPhoto = (state.requests || []).some(r => r && ((r.isMine && r.photoUrl) || (r.offerById && currentUser && r.offerById === currentUser.id && r.offerPhotoUrl))) ||
+        (state.shelfItems || []).some(s => s && s.isMine && s.photoUrl);
+      const hasAnyActivity = done > 0 || (state.requests || []).some(r => r && r.isMine);
+      return [
+        { id: 'first', icon: 'sparkles', label: 'İlk Adım', earned: hasAnyActivity },
+        { id: 'five', icon: 'award', label: '5 Teslim', earned: done >= 5 },
+        { id: 'trusted', icon: 'shield-check', label: 'Güvenilir (Sv.2)', earned: done >= 6 },
+        { id: 'photo', icon: 'camera', label: 'Fotoğraflı', earned: hasPhoto },
+        { id: 'hero', icon: 'trophy', label: 'Mahalle Kahramanı', earned: done >= 11 }
+      ];
+    }
+
     function getAutoViolationStats() {
       const disputeFromNeighbors = new Set();
       const appealedDisputesFiled = new Set();
@@ -2076,6 +2116,8 @@
         if (r.circle !== state.activeCircle) return false;
         if (myActiveCode && r.groupCode && r.groupCode !== myActiveCode && !r.isMine) return false;
         if (state.onlyTrusted && !r.isMine && Number(r.ownerScore || 0) <= 0) return false;
+        if (state.onlyUrgent && !r.urgent) return false;
+        if (state.onlyWithPhoto && !r.photoUrl) return false;
         if (!r.isMine && state.activeCircle === 'mahalle' && getRequestDistanceMeters(r) > state.radius) return false;
         if (state.selectedCategory !== 'Tümü' && r.category !== state.selectedCategory) return false;
         return true;
@@ -2194,6 +2236,8 @@
             <button type="button" data-sort="newest" class="px-2.5 py-1 rounded-full transition ${state.sortBy !== 'nearest' ? 'bg-[#e6f0ea] text-[#2f6f4e]' : 'bg-white text-[#66706a] border border-black/5'}">En Yeni</button>
             <button type="button" data-sort="nearest" class="px-2.5 py-1 rounded-full transition ${state.sortBy === 'nearest' ? 'bg-[#e6f0ea] text-[#2f6f4e]' : 'bg-white text-[#66706a] border border-black/5'}">En Yakın</button>
             <button id="toggle-trusted-btn" type="button" class="px-2.5 py-1 rounded-full transition ${state.onlyTrusted ? 'bg-[#1d392d] text-white' : 'bg-white text-[#66706a] border border-black/5'}">Sv.2+ Onaylı</button>
+            <button type="button" data-quick-filter="urgent" class="px-2.5 py-1 rounded-full transition ${state.onlyUrgent ? 'bg-[#c25b3f] text-white' : 'bg-white text-[#66706a] border border-black/5'}">Acil</button>
+            <button type="button" data-quick-filter="photo" class="px-2.5 py-1 rounded-full transition ${state.onlyWithPhoto ? 'bg-[#2f6f4e] text-white' : 'bg-white text-[#66706a] border border-black/5'}">Fotoğraflı</button>
           </div>
           <div class="inline-flex p-0.5 rounded-full bg-[#ece8df] flex-shrink-0">
             <button type="button" data-home-view="list" class="px-2.5 py-1 rounded-full transition ${state.homeView !== 'map' ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">Liste</button>
@@ -2298,7 +2342,7 @@
                     </div>`}
                     <div class="min-w-0">
                       <div class="text-[14px] font-bold truncate">${escapeHtml(si.title)}</div>
-                      <div class="text-[11.5px] text-[#66706a] truncate">${escapeHtml(si.owner)} · ${si.isMine ? 'Senin rafında' : fuzzyDistance(si.distance)}</div>
+                      <div class="text-[11.5px] text-[#66706a] truncate">${escapeHtml(si.owner)} · ${si.isMine ? 'Senin rafında' : fuzzyDistance(si.distance)} · ${isShelfItemBorrowed(si) ? '<span class="text-[#a8652e] font-semibold">Şu an ödünçte</span>' : '<span class="text-[#2f6f4e] font-semibold">Müsait</span>'}</div>
                     </div>
                   </div>
                   ${si.isMine
@@ -2307,7 +2351,10 @@
                         <button type="button" data-toggle-fav-title="${escapeHtml(si.title)}" data-toggle-fav-cat="${escapeHtml(si.category)}" class="w-8 h-8 rounded-full flex items-center justify-center ${isFavoriteTitle(si.title) ? 'bg-[#fef3f2] text-[#c25b3f]' : 'bg-[#f7f5f0] text-[#7c8580]'}" aria-label="Favori">
                           <i data-lucide="heart" class="w-3.5 h-3.5 ${isFavoriteTitle(si.title) ? 'fill-current' : ''}"></i>
                         </button>
-                        <button type="button" data-ask-shelf="${escapeHtml(si.title)}" data-ask-cat="${escapeHtml(si.category)}" class="btn-primary px-3 py-1.5 text-[11.5px]">Ödünç Sor</button>
+                        ${isShelfItemBorrowed(si)
+                          ? `<span class="px-2.5 py-1.5 rounded-xl bg-[#f6ede4] text-[#a8652e] text-[11px] font-bold">Ödünçte</span>`
+                          : `<button type="button" data-ask-shelf="${escapeHtml(si.title)}" data-ask-cat="${escapeHtml(si.category)}" class="btn-primary px-3 py-1.5 text-[11.5px]">Ödünç Sor</button>`
+                        }
                       </div>`
                   }
                 </div>
@@ -2629,6 +2676,33 @@
               Sv.${getTrustLevel().level} · ${escapeHtml(getTrustLevel().label)}
             </span>
           </div>
+        </div>
+
+        <!-- Rozetler Kartı -->
+        <div class="card p-4 mt-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-[13.5px] font-bold text-[#1c2520]">Rozetlerin</h3>
+            <span class="text-[11px] font-semibold text-[#2f6f4e]">${getEarnedBadges().filter(b => b.earned).length}/${getEarnedBadges().length} kazanıldı</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${getEarnedBadges().map(b => `
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold ${b.earned ? 'bg-[#e6f0ea] text-[#2f6f4e]' : 'bg-[#ece8df] text-[#7c8580] opacity-70'}">
+                <i data-lucide="${b.icon}" class="w-3 h-3"></i>
+                <span>${escapeHtml(b.label)}</span>
+              </span>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Karanlık Mod Anahtarı -->
+        <div class="card p-3.5 mt-3 flex items-center justify-between gap-2.5">
+          <div>
+            <div class="text-[13px] font-bold text-[#1c2520]">Karanlık Mod</div>
+            <div class="text-[11px] text-[#66706a]">Akşam göz yormayan koyu tema</div>
+          </div>
+          <button id="toggle-dark-mode-btn" type="button" class="w-11 h-6 rounded-full p-0.5 flex-shrink-0 transition ${state.darkMode ? 'bg-[#2f6f4e]' : 'bg-[#d5d1c8]'}">
+            <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.darkMode ? 'translate-x-5' : 'translate-x-0'}"></div>
+          </button>
         </div>
 
         <!-- Güvenlik Ayarları Kartı -->
@@ -4748,6 +4822,7 @@
 
     function render() {
       const content = document.getElementById('app-content');
+      applyDarkMode();
       if (state.activeTab === 'home') {
         content.innerHTML = renderHome();
         if (state.homeView === 'map') {
@@ -4757,6 +4832,8 @@
             if (r.circle !== state.activeCircle) return false;
             if (myCode && r.groupCode && r.groupCode !== myCode && !r.isMine) return false;
             if (state.onlyTrusted && !r.isMine && Number(r.ownerScore || 0) <= 0) return false;
+        if (state.onlyUrgent && !r.urgent) return false;
+        if (state.onlyWithPhoto && !r.photoUrl) return false;
             if (!r.isMine && state.activeCircle === 'mahalle' && getRequestDistanceMeters(r) > state.radius) return false;
             if (state.selectedCategory !== 'Tümü' && r.category !== state.selectedCategory) return false;
             return true;
@@ -4987,6 +5064,24 @@
         e.preventDefault();
         e.stopPropagation();
         openQuickAsk(qaBtn.dataset.quickAskTitle, qaBtn.dataset.quickAskCat);
+        return;
+      }
+      const dmBtn = e.target.closest('#toggle-dark-mode-btn');
+      if (dmBtn) {
+        e.preventDefault();
+        state.darkMode = !state.darkMode;
+        applyDarkMode();
+        saveState();
+        render();
+        return;
+      }
+      const qfBtn = e.target.closest('[data-quick-filter]');
+      if (qfBtn) {
+        e.preventDefault();
+        if (qfBtn.dataset.quickFilter === 'urgent') state.onlyUrgent = !state.onlyUrgent;
+        if (qfBtn.dataset.quickFilter === 'photo') state.onlyWithPhoto = !state.onlyWithPhoto;
+        saveState();
+        render();
         return;
       }
       const hvBtn = e.target.closest('[data-home-view]');
