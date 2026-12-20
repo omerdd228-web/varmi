@@ -2290,10 +2290,13 @@
 
     function renderSearch() {
       const q = state.searchQuery.trim().toLowerCase();
+      const sCat = state.searchCategory || 'Tümü';
       const results = state.requests.filter(r => {
         if (r.status === 'done' || isBlocked(r.owner)) return false;
         if (r.distance > state.searchRadius) return false;
         if (state.urgentOnly && !r.urgent) return false;
+        if (state.searchPhotoOnly && !r.photoUrl) return false;
+        if (sCat !== 'Tümü' && r.category !== sCat) return false;
         if (q && !(`${r.title} ${r.category} ${r.meetingPoint} ${r.note} ${r.circle}`.toLowerCase().includes(q))) return false;
         return true;
       });
@@ -2315,8 +2318,18 @@
             type="text"
             value="${escapeHtml(state.searchQuery)}"
             placeholder="Matkap, şarj, merdiven, çadır..."
-            class="w-full bg-white border border-black/10 rounded-2xl pl-10 pr-4 py-3 text-[14px] focus:outline-none focus:border-[#2f6f4e]"
+            class="w-full bg-white border border-black/10 rounded-2xl pl-10 pr-12 py-3 text-[14px] focus:outline-none focus:border-[#2f6f4e]"
           />
+          <button id="voice-search-btn" type="button" class="w-9 h-9 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2" title="Sesli ara" aria-label="Sesli ara">
+            <i data-lucide="mic" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="chip-scroll mt-2.5">
+          ${CATEGORIES.map(cat => {
+            const active = (state.searchCategory || 'Tümü') === cat;
+            return `<button type="button" data-search-cat="${escapeHtml(cat)}" class="px-3 py-1.5 rounded-full text-[11.5px] font-semibold flex-shrink-0 transition ${active ? 'bg-[#1c2520] text-white' : 'bg-white text-[#525b55] border border-black/5'}">${escapeHtml(cat)}</button>`;
+          }).join('')}
         </div>
 
         <div class="card p-3.5 mt-3 space-y-3">
@@ -2329,6 +2342,12 @@
             <span class="text-[13px] font-semibold text-[#1c2520]">Sadece acil talepler</span>
             <button id="urgent-toggle-btn" type="button" class="w-11 h-6 rounded-full p-0.5 transition ${state.urgentOnly ? 'bg-[#c25b3f]' : 'bg-[#d5d1c8]'}">
               <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.urgentOnly ? 'translate-x-5' : 'translate-x-0'}"></div>
+            </button>
+          </div>
+          <div class="flex items-center justify-between pt-1 border-t border-black/5">
+            <span class="text-[13px] font-semibold text-[#1c2520]">Sadece fotoğraflı</span>
+            <button id="search-photo-toggle-btn" type="button" class="w-11 h-6 rounded-full p-0.5 transition ${state.searchPhotoOnly ? 'bg-[#2f6f4e]' : 'bg-[#d5d1c8]'}">
+              <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.searchPhotoOnly ? 'translate-x-5' : 'translate-x-0'}"></div>
             </button>
           </div>
         </div>
@@ -2344,7 +2363,7 @@
         ${state.searchMode === 'shelf' ? `
           <div class="space-y-2.5">
             ${(state.shelfItems || [])
-              .filter(si => !q || `${si.title} ${si.category} ${si.owner}`.toLowerCase().includes(q))
+              .filter(si => (!q || `${si.title} ${si.category} ${si.owner}`.toLowerCase().includes(q)) && (sCat === 'Tümü' || si.category === sCat) && (!state.searchPhotoOnly || Boolean(si.photoUrl)))
               .map(si => `
                 <div class="card p-3.5 flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2.5 min-w-0">
@@ -5129,6 +5148,54 @@
         if (qfBtn.dataset.quickFilter === 'photo') state.onlyWithPhoto = !state.onlyWithPhoto;
         saveState();
         render();
+        return;
+      }
+      const scBtn = e.target.closest('[data-search-cat]');
+      if (scBtn) {
+        e.preventDefault();
+        state.searchCategory = scBtn.dataset.searchCat;
+        saveState();
+        render();
+        return;
+      }
+      const spBtn = e.target.closest('#search-photo-toggle-btn');
+      if (spBtn) {
+        e.preventDefault();
+        state.searchPhotoOnly = !state.searchPhotoOnly;
+        saveState();
+        render();
+        return;
+      }
+      const vsBtn = e.target.closest('#voice-search-btn');
+      if (vsBtn) {
+        e.preventDefault();
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          showToast('Bu tarayıcı sesli aramayı desteklemiyor.');
+          return;
+        }
+        try {
+          const rec = new SR();
+          rec.lang = 'tr-TR';
+          rec.interimResults = false;
+          rec.maxAlternatives = 1;
+          showToast('Dinliyorum... Eşya adını söyle');
+          vsBtn.classList.add('bg-[#c25b3f]', 'text-white');
+          rec.onresult = (ev) => {
+            const txt = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+            if (txt) {
+              state.searchQuery = txt.replace(/[.!?]+$/, '').trim();
+              saveState();
+              render();
+              showToast('Arandı: ' + state.searchQuery);
+            }
+          };
+          rec.onerror = () => showToast('Ses anlaşılamadı, tekrar dene.');
+          rec.onend = () => vsBtn.classList.remove('bg-[#c25b3f]', 'text-white');
+          rec.start();
+        } catch (err) {
+          showToast('Sesli arama başlatılamadı.');
+        }
         return;
       }
       const hvBtn = e.target.closest('[data-home-view]');
