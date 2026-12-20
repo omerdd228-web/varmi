@@ -3411,6 +3411,17 @@
                 <div>
                   <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Ne lazım?</label>
                   <input id="new-title" type="text" required maxlength="40" value="${escapeHtml(activeModal.prefillTitle || '')}" placeholder="Örn: Şarjlı vidalama, termos, merdiven..." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
+                  <div class="chip-scroll mt-2">
+                    ${[
+                      { t: 'Matkap', c: 'Alet' },
+                      { t: 'Tornavida', c: 'Alet' },
+                      { t: 'Merdiven', c: 'Ev' },
+                      { t: 'Pense', c: 'Alet' },
+                      { t: 'Şarj Aleti', c: 'Elektronik' },
+                      { t: 'Ütü', c: 'Ev' },
+                      { t: 'Çadır', c: 'Kamp' }
+                    ].map(tpl => `<button type="button" data-tpl-title="${escapeHtml(tpl.t)}" data-tpl-cat="${escapeHtml(tpl.c)}" class="px-2.5 py-1 rounded-full bg-[#e6f0ea] text-[#2f6f4e] text-[11px] font-semibold flex-shrink-0">+ ${escapeHtml(tpl.t)}</button>`).join('')}
+                  </div>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                   <div>
@@ -5195,6 +5206,19 @@
           rec.start();
         } catch (err) {
           showToast('Sesli arama başlatılamadı.');
+        }
+        return;
+      }
+      const tplBtn = e.target.closest('[data-tpl-title]');
+      if (tplBtn) {
+        e.preventDefault();
+        const tEl = document.getElementById('new-title');
+        const cEl = document.getElementById('new-category');
+        if (tEl) tEl.value = tplBtn.dataset.tplTitle || '';
+        if (cEl && tplBtn.dataset.tplCat) {
+          const wanted = tplBtn.dataset.tplCat;
+          const opt = Array.from(cEl.options).find(o => o.value === wanted);
+          if (opt) cEl.value = wanted;
         }
         return;
       }
