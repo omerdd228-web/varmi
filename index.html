@@ -1441,6 +1441,53 @@
       return catDefaults[category] || 80;
     }
 
+    function getFavoritePoints() {
+      if (!Array.isArray(state.favoritePoints) || state.favoritePoints.length === 0) {
+        return [
+          { point: 'Site Güvenlik', hint: 'Aydınlık güvenlik kulübesi önü' },
+          { point: 'Alt Kat Market', hint: 'Market giriş tabelasının altı' },
+          { point: 'Park Girişi', hint: 'Ana giriş kapısı yanı' }
+        ];
+      }
+      return state.favoritePoints;
+    }
+
+    function getDueSoonBannerHtml() {
+      const now = Date.now();
+      const soon = (state.requests || []).filter(r => r && r.status === 'borrowed' && r.returnDueAt && (r.returnDueAt - now) <= 30 * 60 * 1000);
+      if (soon.length === 0) return '';
+      const item = soon[0];
+      const minsLeft = Math.ceil((item.returnDueAt - now) / 60000);
+      const isUrgent = minsLeft <= 10;
+      const bg = isUrgent ? 'bg-[#fef3f2] border-[#b42318]/25 text-[#b42318]' : 'bg-[#f6ede4] border-[#a8652e]/25 text-[#a8652e]';
+      const label = minsLeft <= 0 ? 'İade süresi geçti!' : `İadeye ${minsLeft} dk kaldı`;
+      return `
+        <div class="rounded-2xl border p-2.5 mb-3 flex items-center justify-between gap-2 ${bg}">
+          <div class="min-w-0">
+            <div class="text-[11.5px] font-bold">${escapeHtml(label)} · ${escapeHtml(item.title)}</div>
+            <div class="text-[10.5px] opacity-85 truncate">Karşı tarafa haber verip güvenle teslim edebilirsin.</div>
+          </div>
+          <button type="button" data-onway-notify="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-xl bg-white text-[#1c2520] text-[10.5px] font-bold border border-black/10 flex-shrink-0">Yoldayım</button>
+        </div>
+      `;
+    }
+
+    function getNeighborLeaderboard() {
+      const map = new Map();
+      const myName = (state.profile && state.profile.name) || 'Sen';
+      const myDone = Number((state.profile && state.profile.completedCount) || 0);
+      if (myDone > 0) map.set(myName, { name: myName, count: myDone, isMe: true });
+      (state.requests || []).forEach(r => {
+        if (!r || r.status !== 'done') return;
+        const helper = r.offerBy || (!r.isMine ? myName : r.owner);
+        if (!helper || helper === myName) return;
+        const prev = map.get(helper) || { name: helper, count: 0, isMe: false };
+        prev.count += 1;
+        map.set(helper, prev);
+      });
+      return Array.from(map.values()).sort((a, b) => b.count - a.count).slice(0, 5);
+    }
+
     function getImpactStats() {
       const done = Number((state.profile && state.profile.completedCount) || 0);
       const doneItems = (state.requests || []).filter(r => r && r.status === 'done');
@@ -2221,6 +2268,7 @@
           </button>
         </div>
 
+        ${getDueSoonBannerHtml()}
         <!-- Circle Segmented Switcher -->
         <div class="grid grid-cols-3 gap-1 p-1 bg-[#ece8df] rounded-2xl mb-3">
           ${CIRCLES.map(c => {
@@ -2871,6 +2919,34 @@
           `;
         })()}
 
+        <!-- Mahalle / Apartman Yardım Liderlik Kartı -->
+        ${(() => {
+          const leaders = getNeighborLeaderboard();
+          return `
+            <div class="card p-4 mt-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-[13.5px] font-bold text-[#1c2520]">Yardımsever Komşular</h3>
+                <span class="text-[11px] font-semibold text-[#2f6f4e]">Top 5</span>
+              </div>
+              ${leaders.length > 0 ? `
+                <div class="space-y-1.5">
+                  ${leaders.map((l, idx) => `
+                    <div class="flex items-center justify-between rounded-xl px-3 py-2 text-[12px] ${l.isMe ? 'bg-[#e6f0ea]' : 'bg-[#f7f5f0]'}">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-5 h-5 rounded-full bg-white text-[#1c2520] text-[10.5px] font-extrabold flex items-center justify-center flex-shrink-0">${idx + 1}</span>
+                        <span class="font-bold text-[#1c2520] truncate">${escapeHtml(l.name)}${l.isMe ? ' (Sen)' : ''}</span>
+                      </div>
+                      <span class="text-[11px] font-bold text-[#2f6f4e] flex-shrink-0">${l.count} teslim</span>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `
+                <div class="text-[12px] text-[#66706a] text-center py-2">Henüz tamamlanan teslim yok. İlk yardımsever komşu sen ol!</div>
+              `}
+            </div>
+          `;
+        })()}
+
         <!-- Rozetler Kartı -->
         <div class="card p-4 mt-4 space-y-2.5">
           <div class="flex items-center justify-between">
@@ -3284,7 +3360,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v40)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v41)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -3318,7 +3394,7 @@
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">7. Gerçekçi Tasarruf, Rozetler &amp; Karanlık Mod</div>
-                  <div class="text-[#66706a]">Tasarruf hesabı eşyanın türüne göre (vida ~25 ₺, matkap ~1.200 ₺ gibi) yapılır. <strong>Profil → Ödünç Geçmişim</strong> kısmından <strong>Aldıklarım / Verdiklerim</strong> olarak filtreleyebilir, üstteki <strong>ay/güneş</strong> butonuyla koyu temayı anında açıp kapatabilirsin.</div>
+                  <div class="text-[#66706a]">Tasarruf hesabı eşyanın türüne göre (vida ~25 ₺, matkap ~1.200 ₺ gibi) yapılır. <strong>Profil → Ödünç Geçmişim</strong>den <strong>Aldıklarım / Verdiklerim</strong> filtreleyebilir, <strong>Yardımsever Komşular</strong> tablosunu görebilirsin. İadeye 30 dk kala üstte uyarı şeridi ve <strong>Yoldayım</strong> butonu çıkar; <strong>+ Eşya Sor</strong>da favori buluşma noktaları ve teşekkür etiketleri hazırdır.</div>
                 </div>
               </div>
               <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[13.5px] mt-3">Anladım, Kapat</button>
@@ -3637,10 +3713,17 @@
                 <div>
                   <label class="block text-[12px] font-semibold text-[#525b55] mb-1">Nokta tarifi (isteğe bağlı)</label>
                   <input id="new-hint" type="text" maxlength="70" placeholder="Örn: Eczane tabelasının altı, sağdaki bank..." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2 text-[13px] focus:outline-none focus:border-[#2f6f4e]" />
+                  <div class="chip-scroll mt-2">
+                    ${getFavoritePoints().map(fp => `<button type="button" data-fav-point="${escapeHtml(fp.point)}" data-fav-hint="${escapeHtml(fp.hint || '')}" class="px-2.5 py-1 rounded-full bg-[#f7f5f0] border border-black/10 text-[#1c2520] text-[10.5px] font-semibold flex-shrink-0">★ ${escapeHtml(fp.point)}</button>`).join('')}
+                  </div>
                 </div>
                 <div>
                   <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Kısa not (isteğe bağlı)</label>
                   <input id="new-note" type="text" maxlength="90" placeholder="İşimi halledip hemen bırakırım." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[#2f6f4e]" />
+                  <div class="text-[10.5px] font-bold text-[#66706a] mt-2 mb-1">Teşekkür / Karşılıklı İyilik (isteğe bağlı)</div>
+                  <div class="chip-scroll">
+                    ${['Çay/kahve ısmarlarım', 'Bir dahakine ben yardım ederim', 'Tatlı ikram edebilirim', 'Teşekkürler'].map(tx => `<button type="button" data-kindness-chip="${escapeHtml(tx)}" class="px-2.5 py-1 rounded-full bg-[#f6ede4] text-[#a8652e] text-[10.5px] font-semibold flex-shrink-0">${escapeHtml(tx)}</button>`).join('')}
+                  </div>
                 </div>
                 <label class="flex items-center justify-between bg-white border border-black/10 rounded-xl px-3.5 py-2.5 cursor-pointer">
                   <span class="text-[13px] font-semibold text-[#1c2520]">Acil lazım</span>
@@ -5413,6 +5496,46 @@
         state.historyFilter = hfBtn.dataset.histFilter || 'all';
         saveState();
         render();
+        return;
+      }
+      const owBtn = e.target.closest('[data-onway-notify]');
+      if (owBtn) {
+        e.preventDefault();
+        const item = state.requests.find(r => r.id === owBtn.dataset.onwayNotify);
+        if (item) {
+          item.messages = normalizeMessages(item.messages);
+          item.messages.push({ sender: 'me', text: "Yoldayım, 5 dk'ya buluşma noktasına bırakıyorum." });
+          updateRequestDb(item);
+          saveState();
+          render();
+          showToast('Karşı tarafa "Yoldayım" mesajı iletildi!');
+        }
+        return;
+      }
+      const fpBtn = e.target.closest('[data-fav-point]');
+      if (fpBtn) {
+        e.preventDefault();
+        const pEl = document.getElementById('new-point');
+        const hEl = document.getElementById('new-hint');
+        if (pEl) {
+          const wanted = fpBtn.dataset.favPoint;
+          const opt = Array.from(pEl.options).find(o => o.value === wanted);
+          if (opt) pEl.value = wanted;
+        }
+        if (hEl && fpBtn.dataset.favHint) hEl.value = fpBtn.dataset.favHint;
+        return;
+      }
+      const kcBtn = e.target.closest('[data-kindness-chip]');
+      if (kcBtn) {
+        e.preventDefault();
+        const nEl = document.getElementById('new-note');
+        if (nEl) {
+          const tag = kcBtn.dataset.kindnessChip;
+          if (!nEl.value.includes(tag)) {
+            const cur = nEl.value.trim();
+            nEl.value = (cur ? cur + ' · ' : '') + tag;
+          }
+        }
         return;
       }
       const hvBtn = e.target.closest('[data-home-view]');
