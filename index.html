@@ -3160,7 +3160,9 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v61)': "✨ What's New (v61)",
+      '✨ Bu Sürümde Ne Yeni? (v62)': "✨ What's New (v62)",
+      'Özet': 'Summary',
+      'Ayarlar': 'Settings',
       '🧰 Komşuluk & Araçlarım (Beceri, Saat, Kitaplık)': '🧰 Community & Tools (Skills, Hours, Books)',
       '📊 İstatistikler, Geçmiş & Rozetler': '📊 Stats, History & Badges',
       '⚙️ Uygulama Ayarları & Bakım': '⚙️ App Settings & Maintenance',
@@ -3243,7 +3245,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v61)', 'Var mı? complete feature guide (v61)'],
+      ['Var mı? güncel özellik rehberi (v62)', 'Var mı? complete feature guide (v62)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -4321,7 +4323,16 @@
           </div>
         </div>
 
-        <div class="card p-4 mt-5 space-y-3">
+        
+        <div class="grid grid-cols-3 gap-1 p-1 bg-[#ece8df] rounded-2xl mt-4 mb-1" role="tablist" aria-label="Profil sekmeleri">
+          ${[['overview', 'Özet'], ['shelf', 'Rafım'], ['settings', 'Ayarlar']].map(([tk, tl]) => {
+            const act = (state.profileTab || 'overview') === tk;
+            return `<button type="button" role="tab" aria-selected="${act}" data-profile-tab="${tk}" class="py-2 rounded-xl text-[12.5px] font-bold transition ${act ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">${tl}</button>`;
+          }).join('')}
+        </div>
+
+        ${(state.profileTab || 'overview') === 'overview' ? `
+<div class="card p-4 mt-5 space-y-3">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
               <i data-lucide="shield" class="w-4 h-4 text-[#2f6f4e]"></i>
@@ -4413,7 +4424,173 @@
           `;
         })()}
 
+        <details class="varmi-accordion mt-3">
+          <summary>📊 İstatistikler, Geçmiş &amp; Rozetler</summary>
+          <div class="mt-2.5 space-y-2">
+<!-- Ödünç Geçmişim (Aldıklarım / Verdiklerim) -->
+        ${(() => {
+          const hf = state.historyFilter || 'all';
+          const doneAll = (state.requests || []).filter(r => r && r.status === 'done');
+          const shown = doneAll.filter(r => {
+            if (hf === 'borrowed') return Boolean(r.isMine);
+            if (hf === 'lent') return !r.isMine;
+            return true;
+          });
+          const countBorrowed = doneAll.filter(r => r.isMine).length;
+          const countLent = doneAll.filter(r => !r.isMine).length;
+          return `
+            <div class="card p-4 mt-4 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-[13.5px] font-bold text-[#1c2520]">Ödünç Geçmişim</h3>
+                <span class="text-[11px] font-semibold text-[#66706a]">${shown.length} kayıt</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1 p-1 bg-[#ece8df] rounded-xl text-[11px] font-semibold">
+                <button type="button" data-hist-filter="all" class="py-1 rounded-lg transition ${hf === 'all' ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">Tümü (${doneAll.length})</button>
+                <button type="button" data-hist-filter="borrowed" class="py-1 rounded-lg transition ${hf === 'borrowed' ? 'bg-white text-[#2f6f4e] shadow-sm' : 'text-[#66706a]'}">Aldıklarım (${countBorrowed})</button>
+                <button type="button" data-hist-filter="lent" class="py-1 rounded-lg transition ${hf === 'lent' ? 'bg-white text-[#a8652e] shadow-sm' : 'text-[#66706a]'}">Verdiklerim (${countLent})</button>
+              </div>
+              ${shown.length > 0 ? `
+                <div class="space-y-1.5 max-h-56 overflow-y-auto pr-0.5">
+                  ${shown.slice(0, 12).map(r => {
+                    const est = estimateItemSavings(r.title, r.category);
+                    const ts = r.completedAt || (String(r.id || '').startsWith('req-') ? Number(String(r.id).slice(4)) : null);
+                    const dStr = (ts && Number.isFinite(ts) && ts > 1700000000000) ? new Date(ts).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) : 'Tamamlandı';
+                    return `
+                      <div class="flex items-center justify-between gap-2 rounded-xl bg-[#f7f5f0] px-3 py-2 text-[12px]">
+                        <div class="min-w-0">
+                          <div class="font-bold text-[#1c2520] truncate">${escapeHtml(r.title)}</div>
+                          <div class="text-[10.5px] text-[#66706a] truncate">${r.isMine ? 'Aldığım' : 'Verdiğim'} · ${escapeHtml(r.owner)} · ${escapeHtml(dStr)}</div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0 ${r.isMine ? 'bg-[#e6f0ea] text-[#2f6f4e]' : 'bg-[#f6ede4] text-[#a8652e]'}">${r.isMine ? '+' + est + ' ₺' : 'Verildi'}</span>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : `
+                <div class="text-[12px] text-[#66706a] text-center py-3">Bu sekmede henüz tamamlanan ödünç yok.</div>
+              `}
+            </div>
+          `;
+        })()}
+
+        <!-- Mahalle / Apartman Yardım Liderlik Kartı -->
+        ${(() => {
+          const leaders = getNeighborLeaderboard();
+          return `
+            <div class="card p-4 mt-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-[13.5px] font-bold text-[#1c2520]">Yardımsever Komşular</h3>
+                <span class="text-[11px] font-semibold text-[#2f6f4e]">Top 5</span>
+              </div>
+              ${leaders.length > 0 ? `
+                <div class="space-y-1.5">
+                  ${leaders.map((l, idx) => `
+                    <div class="flex items-center justify-between rounded-xl px-3 py-2 text-[12px] ${l.isMe ? 'bg-[#e6f0ea]' : 'bg-[#f7f5f0]'}">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-5 h-5 rounded-full bg-white text-[#1c2520] text-[10.5px] font-extrabold flex items-center justify-center flex-shrink-0">${idx + 1}</span>
+                        <span class="font-bold text-[#1c2520] truncate">${escapeHtml(l.name)}${l.isMe ? ' (Sen)' : ''}</span>
+                      </div>
+                      <span class="text-[11px] font-bold text-[#2f6f4e] flex-shrink-0">${l.count} teslim</span>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `
+                <div class="text-[12px] text-[#66706a] text-center py-2">Henüz tamamlanan teslim yok. İlk yardımsever komşu sen ol!</div>
+              `}
+            </div>
+          `;
+        })()}
+
+        <!-- Rozetler Kartı -->
+        <div class="card p-4 mt-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-[13.5px] font-bold text-[#1c2520]">Rozetlerin</h3>
+            <span class="text-[11px] font-semibold text-[#2f6f4e]">${getEarnedBadges().filter(b => b.earned).length}/${getEarnedBadges().length} kazanıldı</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${getEarnedBadges().map(b => `
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold ${b.earned ? 'bg-[#e6f0ea] text-[#2f6f4e]' : 'bg-[#ece8df] text-[#7c8580] opacity-70'}">
+                <i data-lucide="${b.icon}" class="w-3 h-3"></i>
+                <span>${escapeHtml(b.label)}</span>
+              </span>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Karanlık Mod Anahtarı -->
         <div class="mt-5">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-[13.5px] font-bold text-[#1c2520]">Bende Şunlar Var</h3>
+            <span class="text-[11px] text-[#66706a]">Sessiz bildirim filtresi</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${PROFILE_TAGS.map(tag => {
+              const selected = state.profile.tags.includes(tag);
+              return `
+                <button type="button" data-toggle-tag="${escapeHtml(tag)}" class="px-3 py-1.5 rounded-full text-[12.5px] font-semibold transition border ${selected ? 'bg-[#e6f0ea] border-[#2f6f4e] text-[#2f6f4e]' : 'bg-white border-black/10 text-[#525b55]'}">
+                  ${escapeHtml(tag)}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="card p-4 mt-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] flex items-center justify-center">
+              <i data-lucide="handshake" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="text-[15px] font-bold">${state.profile.completedCount} başarılı ödünç</div>
+              <div class="text-[12px] text-[#66706a]">Zamanında ve sorunsuz teslim</div>
+            </div>
+          </div>
+          <div class="mt-3 pt-3 border-t border-black/5">
+            ${(state.profile.badges || []).length > 0 ? `
+              <div class="flex flex-wrap gap-1.5">
+                ${(state.profile.badges || []).map(b => `
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#f7f5f0] text-[11.5px] font-semibold text-[#1c2520]">
+                    <span>${escapeHtml(b.label)}</span>
+                    <span class="text-[#2f6f4e]">×${b.count}</span>
+                  </span>
+                `).join('')}
+              </div>
+            ` : `
+              <div class="text-[11.5px] text-[#7c8580]">İlk ödünç teslimlerinden sonra rozetlerin burada görünecek.</div>
+            `}
+            <div class="text-[11px] font-semibold text-[#2f6f4e] mt-2">
+              ${(() => {
+                const c = state.newAccountSim ? 0 : (state.profile.completedCount || 0);
+                if (c >= 11) return 'En yüksek seviye: Sv.3 · Onaylı Komşu (11+)';
+                if (c >= 6) return 'Sv.3 Onaylı Komşu için ' + (11 - c) + ' ödünç kaldı (11+)';
+                return 'Sv.2 Güvenilir Komşu için ' + (6 - c) + ' ödünç kaldı (6–10)';
+              })()}
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4">
+          <h3 class="text-[13px] font-bold text-[#66706a] mb-2">Son Ödünçler</h3>
+          <div class="space-y-2">
+            ${(state.history || []).slice(0, 4).map(h => `
+              <div class="bg-[#ece8df] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <span class="text-[13px] font-semibold text-[#1c2520]">${escapeHtml(h.title)}</span>
+                <span class="text-[11px] text-[#66706a] text-right">${escapeHtml(h.meta)}</span>
+              </div>
+            `).join('') || `<div class="bg-[#ece8df]/60 rounded-xl px-3.5 py-3 text-[12px] text-[#7c8580]">Henüz tamamlanan ödünç yok.</div>`}
+          </div>
+        </div>
+
+        <!-- Hazır Eşya Rafım -->
+        
+          </div>
+        </details>
+
+        
+        ` : ''}
+
+        ${(state.profileTab || 'overview') === 'shelf' ? `
+<div class="mt-5">
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-[13.5px] font-bold text-[#1c2520]">Bende Hazır Var (Rafım)</h3>
             <button id="open-add-shelf-btn" type="button" class="text-[12px] font-semibold text-[#2f6f4e]">+ Ekle</button>
@@ -4610,171 +4787,13 @@
           </div>
         </details>
 
-        <details class="varmi-accordion mt-3">
-          <summary>📊 İstatistikler, Geçmiş &amp; Rozetler</summary>
-          <div class="mt-2.5 space-y-2">
-<!-- Ödünç Geçmişim (Aldıklarım / Verdiklerim) -->
-        ${(() => {
-          const hf = state.historyFilter || 'all';
-          const doneAll = (state.requests || []).filter(r => r && r.status === 'done');
-          const shown = doneAll.filter(r => {
-            if (hf === 'borrowed') return Boolean(r.isMine);
-            if (hf === 'lent') return !r.isMine;
-            return true;
-          });
-          const countBorrowed = doneAll.filter(r => r.isMine).length;
-          const countLent = doneAll.filter(r => !r.isMine).length;
-          return `
-            <div class="card p-4 mt-4 space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="text-[13.5px] font-bold text-[#1c2520]">Ödünç Geçmişim</h3>
-                <span class="text-[11px] font-semibold text-[#66706a]">${shown.length} kayıt</span>
-              </div>
-              <div class="grid grid-cols-3 gap-1 p-1 bg-[#ece8df] rounded-xl text-[11px] font-semibold">
-                <button type="button" data-hist-filter="all" class="py-1 rounded-lg transition ${hf === 'all' ? 'bg-white text-[#1c2520] shadow-sm' : 'text-[#66706a]'}">Tümü (${doneAll.length})</button>
-                <button type="button" data-hist-filter="borrowed" class="py-1 rounded-lg transition ${hf === 'borrowed' ? 'bg-white text-[#2f6f4e] shadow-sm' : 'text-[#66706a]'}">Aldıklarım (${countBorrowed})</button>
-                <button type="button" data-hist-filter="lent" class="py-1 rounded-lg transition ${hf === 'lent' ? 'bg-white text-[#a8652e] shadow-sm' : 'text-[#66706a]'}">Verdiklerim (${countLent})</button>
-              </div>
-              ${shown.length > 0 ? `
-                <div class="space-y-1.5 max-h-56 overflow-y-auto pr-0.5">
-                  ${shown.slice(0, 12).map(r => {
-                    const est = estimateItemSavings(r.title, r.category);
-                    const ts = r.completedAt || (String(r.id || '').startsWith('req-') ? Number(String(r.id).slice(4)) : null);
-                    const dStr = (ts && Number.isFinite(ts) && ts > 1700000000000) ? new Date(ts).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) : 'Tamamlandı';
-                    return `
-                      <div class="flex items-center justify-between gap-2 rounded-xl bg-[#f7f5f0] px-3 py-2 text-[12px]">
-                        <div class="min-w-0">
-                          <div class="font-bold text-[#1c2520] truncate">${escapeHtml(r.title)}</div>
-                          <div class="text-[10.5px] text-[#66706a] truncate">${r.isMine ? 'Aldığım' : 'Verdiğim'} · ${escapeHtml(r.owner)} · ${escapeHtml(dStr)}</div>
-                        </div>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0 ${r.isMine ? 'bg-[#e6f0ea] text-[#2f6f4e]' : 'bg-[#f6ede4] text-[#a8652e]'}">${r.isMine ? '+' + est + ' ₺' : 'Verildi'}</span>
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-              ` : `
-                <div class="text-[12px] text-[#66706a] text-center py-3">Bu sekmede henüz tamamlanan ödünç yok.</div>
-              `}
-            </div>
-          `;
-        })()}
-
-        <!-- Mahalle / Apartman Yardım Liderlik Kartı -->
-        ${(() => {
-          const leaders = getNeighborLeaderboard();
-          return `
-            <div class="card p-4 mt-4 space-y-2.5">
-              <div class="flex items-center justify-between">
-                <h3 class="text-[13.5px] font-bold text-[#1c2520]">Yardımsever Komşular</h3>
-                <span class="text-[11px] font-semibold text-[#2f6f4e]">Top 5</span>
-              </div>
-              ${leaders.length > 0 ? `
-                <div class="space-y-1.5">
-                  ${leaders.map((l, idx) => `
-                    <div class="flex items-center justify-between rounded-xl px-3 py-2 text-[12px] ${l.isMe ? 'bg-[#e6f0ea]' : 'bg-[#f7f5f0]'}">
-                      <div class="flex items-center gap-2 min-w-0">
-                        <span class="w-5 h-5 rounded-full bg-white text-[#1c2520] text-[10.5px] font-extrabold flex items-center justify-center flex-shrink-0">${idx + 1}</span>
-                        <span class="font-bold text-[#1c2520] truncate">${escapeHtml(l.name)}${l.isMe ? ' (Sen)' : ''}</span>
-                      </div>
-                      <span class="text-[11px] font-bold text-[#2f6f4e] flex-shrink-0">${l.count} teslim</span>
-                    </div>
-                  `).join('')}
-                </div>
-              ` : `
-                <div class="text-[12px] text-[#66706a] text-center py-2">Henüz tamamlanan teslim yok. İlk yardımsever komşu sen ol!</div>
-              `}
-            </div>
-          `;
-        })()}
-
-        <!-- Rozetler Kartı -->
-        <div class="card p-4 mt-4 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <h3 class="text-[13.5px] font-bold text-[#1c2520]">Rozetlerin</h3>
-            <span class="text-[11px] font-semibold text-[#2f6f4e]">${getEarnedBadges().filter(b => b.earned).length}/${getEarnedBadges().length} kazanıldı</span>
-          </div>
-          <div class="flex flex-wrap gap-1.5">
-            ${getEarnedBadges().map(b => `
-              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold ${b.earned ? 'bg-[#e6f0ea] text-[#2f6f4e]' : 'bg-[#ece8df] text-[#7c8580] opacity-70'}">
-                <i data-lucide="${b.icon}" class="w-3 h-3"></i>
-                <span>${escapeHtml(b.label)}</span>
-              </span>
-            `).join('')}
-          </div>
-        </div>
-
-        <!-- Karanlık Mod Anahtarı -->
-        <div class="mt-5">
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-[13.5px] font-bold text-[#1c2520]">Bende Şunlar Var</h3>
-            <span class="text-[11px] text-[#66706a]">Sessiz bildirim filtresi</span>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            ${PROFILE_TAGS.map(tag => {
-              const selected = state.profile.tags.includes(tag);
-              return `
-                <button type="button" data-toggle-tag="${escapeHtml(tag)}" class="px-3 py-1.5 rounded-full text-[12.5px] font-semibold transition border ${selected ? 'bg-[#e6f0ea] border-[#2f6f4e] text-[#2f6f4e]' : 'bg-white border-black/10 text-[#525b55]'}">
-                  ${escapeHtml(tag)}
-                </button>
-              `;
-            }).join('')}
-          </div>
-        </div>
-
-        <div class="card p-4 mt-4">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] flex items-center justify-center">
-              <i data-lucide="handshake" class="w-5 h-5"></i>
-            </div>
-            <div>
-              <div class="text-[15px] font-bold">${state.profile.completedCount} başarılı ödünç</div>
-              <div class="text-[12px] text-[#66706a]">Zamanında ve sorunsuz teslim</div>
-            </div>
-          </div>
-          <div class="mt-3 pt-3 border-t border-black/5">
-            ${(state.profile.badges || []).length > 0 ? `
-              <div class="flex flex-wrap gap-1.5">
-                ${(state.profile.badges || []).map(b => `
-                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#f7f5f0] text-[11.5px] font-semibold text-[#1c2520]">
-                    <span>${escapeHtml(b.label)}</span>
-                    <span class="text-[#2f6f4e]">×${b.count}</span>
-                  </span>
-                `).join('')}
-              </div>
-            ` : `
-              <div class="text-[11.5px] text-[#7c8580]">İlk ödünç teslimlerinden sonra rozetlerin burada görünecek.</div>
-            `}
-            <div class="text-[11px] font-semibold text-[#2f6f4e] mt-2">
-              ${(() => {
-                const c = state.newAccountSim ? 0 : (state.profile.completedCount || 0);
-                if (c >= 11) return 'En yüksek seviye: Sv.3 · Onaylı Komşu (11+)';
-                if (c >= 6) return 'Sv.3 Onaylı Komşu için ' + (11 - c) + ' ödünç kaldı (11+)';
-                return 'Sv.2 Güvenilir Komşu için ' + (6 - c) + ' ödünç kaldı (6–10)';
-              })()}
-            </div>
-          </div>
-        </div>
-
-        <div class="mt-4">
-          <h3 class="text-[13px] font-bold text-[#66706a] mb-2">Son Ödünçler</h3>
-          <div class="space-y-2">
-            ${(state.history || []).slice(0, 4).map(h => `
-              <div class="bg-[#ece8df] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
-                <span class="text-[13px] font-semibold text-[#1c2520]">${escapeHtml(h.title)}</span>
-                <span class="text-[11px] text-[#66706a] text-right">${escapeHtml(h.meta)}</span>
-              </div>
-            `).join('') || `<div class="bg-[#ece8df]/60 rounded-xl px-3.5 py-3 text-[12px] text-[#7c8580]">Henüz tamamlanan ödünç yok.</div>`}
-          </div>
-        </div>
-
-        <!-- Hazır Eşya Rafım -->
         
-          </div>
-        </details>
+        ` : ''}
 
-        <details class="varmi-accordion mt-3">
-          <summary>⚙️ Uygulama Ayarları &amp; Bakım</summary>
-          <div class="mt-2.5 space-y-2">
+        ${(state.profileTab || 'overview') === 'settings' ? `
+
+        <div class="mt-2 space-y-2">
+
 <div class="card p-3.5 mt-3 flex items-center justify-between gap-2.5">
           <div>
             <div class="text-[13px] font-bold text-[#1c2520]">${escapeHtml(tr('dark_title'))}</div>
@@ -4853,8 +4872,8 @@
         </button>
 
         
-          </div>
-        </details>
+          
+        </div>
 <div class="card p-3.5 mt-4 flex items-center justify-between gap-2 text-[12.5px]">
           <div class="min-w-0">
             <div class="font-bold text-[#1c2520] truncate">${escapeHtml((currentUser && currentUser.email) || 'Hesap aktif')}</div>
@@ -4882,9 +4901,11 @@
         <button id="delete-account-btn" type="button" class="w-full mt-4 py-2.5 text-[12px] font-semibold text-[#b42318]/80 hover:text-[#b42318] transition">
           Hesabımı ve Verilerimi Kalıcı Sil
         </button>
+
+
+        ` : ''}
       `;
     }
-
     function renderModal() {
       const root = document.getElementById('modal-root');
       destroyMaps();
@@ -5367,7 +5388,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v61)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v62)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -5376,8 +5397,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v61)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Sade Profil Düzeni:</strong> Profil önem sırasına göre dizildi ve 3 temiz açılır kartta toplandı.<br>• <strong>Acil Kişi Kalıcı Kayıt:</strong> Bir kez eklendikten sonra artık her girişte tekrar sormuyor.<br>• <strong>Raf Filtresi, Yeni Paketler &amp; İade İpucu:</strong> Tümü/Ödünç/Ücretsiz/Takas filtresi, Taşınma &amp; Misafir seti, aynı açı fotoğraf ipucu.</div>
+                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v62)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Profilde 3 Mini Sekme:</strong> <em>Özet | Rafım | Ayarlar</em> sekmeleriyle sıfıra yakın kaydırma, modern ve çok ferah görünüm.<br>• <strong>Tek Dokunuş Geçiş:</strong> Güvenlik &amp; istatistikler Özette, raf &amp; beceriler Rafımda, tema/hafıza/hesap Ayarlarda.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -8290,6 +8311,15 @@
         playFeedback('tap');
         render();
         showToast('Oyun kaydedildi!');
+        return;
+      }
+      const profTabBtn = e.target.closest('[data-profile-tab]');
+      if (profTabBtn) {
+        e.preventDefault();
+        state.profileTab = profTabBtn.dataset.profileTab || 'overview';
+        saveState();
+        playFeedback('tap');
+        render();
         return;
       }
       const shelfFilterBtn = e.target.closest('[data-shelf-filter]');
