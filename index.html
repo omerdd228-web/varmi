@@ -2858,22 +2858,24 @@
       const opts = ['Alet', 'Ev', 'Mutfak', 'Kamp'];
       const total = opts.reduce((s, k) => s + Number(counts[k] || 0), 0) || 1;
       return `
-        <div class="card p-3 mb-3">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[11.5px] font-extrabold text-[#1c2520]">Bu hafta en çok ne lazım?</span>
-            <span class="text-[10px] font-semibold text-[#66706a]">${total} oy</span>
+        <div class="card p-3.5 mb-3">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-[12.5px] font-extrabold text-[#1e2b24]">Bu hafta en çok ne lazım?</span>
+            <span class="text-[10.5px] font-semibold text-[#7c8580]">${total} oy</span>
           </div>
-          <div class="grid grid-cols-2 gap-1.5">
+          <div class="space-y-2">
             ${opts.map(opt => {
               const cnt = Number(counts[opt] || 0);
               const pct = Math.round((cnt / total) * 100);
               const active = wp.myVote === opt;
               return `
-                <button type="button" data-poll-vote="${opt}" class="relative overflow-hidden rounded-xl border px-2.5 py-1.5 text-left transition ${active ? 'border-[#2f6f4e] bg-[#e6f0ea]' : 'border-black/10 bg-[#f7f5f0]'}">
-                  <div class="absolute inset-y-0 left-0 ${active ? 'bg-[#2f6f4e]/15' : 'bg-black/5'}" style="width:${pct}%"></div>
-                  <div class="relative flex items-center justify-between text-[11px] font-bold text-[#1c2520]">
-                    <span>${active ? '✓ ' : ''}${opt}</span>
-                    <span class="text-[10px] text-[#66706a]">${pct}%</span>
+                <button type="button" data-poll-vote="${opt}" class="w-full text-left transition active:scale-[0.99]">
+                  <div class="flex items-center justify-between text-[11.5px] mb-1">
+                    <span class="font-bold ${active ? 'text-[#b84d27]' : 'text-[#1e2b24]'}">${escapeHtml(opt)}${active ? ' ✓' : ''}</span>
+                    <span class="font-extrabold text-[#1e2b24]">%${pct}</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-[#f3eae4] overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%;background:#d96b43;"></div>
                   </div>
                 </button>
               `;
@@ -3416,7 +3418,7 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v65)': "✨ What's New (v65)",
+      '✨ Bu Sürümde Ne Yeni? (v66)': "✨ What's New (v66)",
       'Güvenliğiniz bizim için önceliklidir.': 'Your safety is our priority.',
       '📞 Acil Kişiyi Hemen Ara': '📞 Call Emergency Contact',
       '💬 SMS Gönder': '💬 Send SMS',
@@ -3507,7 +3509,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v65)', 'Var mı? complete feature guide (v65)'],
+      ['Var mı? güncel özellik rehberi (v66)', 'Var mı? complete feature guide (v66)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -3871,41 +3873,28 @@
 
       return `
         <header class="varmi-emerald-header flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <h1 class="text-[28px] font-extrabold tracking-tight text-[#1c2520]">Var mı?</h1>
-          </div>
-          <div class="flex items-center gap-1.5">
+          <h1 class="text-[28px] font-extrabold tracking-tight text-[#1e2b24] whitespace-nowrap flex-shrink-0">Var mı?</h1>
+          <div class="flex items-center gap-1.5 flex-shrink-0">
             ${state.activeCircle === 'mahalle' ? `
-              <button id="radius-cycle-btn" type="button" class="pill-muted inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[12px] font-semibold active:scale-95 transition">
-                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#2f6f4e]"></i>
+              <button id="radius-cycle-btn" type="button" class="pill-muted inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[12px] font-semibold active:scale-95 transition whitespace-nowrap">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
                 <span>${state.radius} m</span>
               </button>
             ` : `
-              <button id="copy-invite-btn" type="button" class="pill-muted inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold active:scale-95 transition" title="Davet kodunu kopyala">
-                <i data-lucide="copy" class="w-3 h-3 text-[#2f6f4e]"></i>
+              <button id="copy-invite-btn" type="button" class="pill-muted inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold active:scale-95 transition whitespace-nowrap" title="Davet kodunu kopyala">
+                <i data-lucide="copy" class="w-3 h-3"></i>
                 <span>${escapeHtml(getMyGroupCode(state.activeCircle))}</span>
               </button>
-              <button id="open-group-qr-btn" type="button" class="h-8 px-2 rounded-full bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-extrabold inline-flex items-center gap-1 active:scale-95 transition" title="QR Davet Kartı">
+              <button id="open-group-qr-btn" type="button" class="h-9 px-2.5 rounded-full text-[10.5px] font-extrabold inline-flex items-center gap-1 active:scale-95 transition" title="QR Davet Kartı">
                 <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
-                <span>QR</span>
               </button>
             `}
-            <button id="open-safety-center-btn" type="button" class="w-9 h-9 rounded-full bg-[#e6f0ea] border border-[#2f6f4e]/20 flex items-center justify-center text-[#2f6f4e]" aria-label="Güvenlik merkezi" title="Güvenlik Kalkanı">
+            <button id="open-safety-center-btn" type="button" class="w-9 h-9 rounded-full flex items-center justify-center" aria-label="Güvenlik merkezi" title="Güvenlik Kalkanı">
               <i data-lucide="shield-check" class="w-4 h-4"></i>
             </button>
-            <button id="open-notif-btn" type="button" class="relative w-9 h-9 rounded-full bg-white border border-black/10 flex items-center justify-center text-[#1c2520]" aria-label="Bildirimler">
+            <button id="open-notif-btn" type="button" class="relative w-9 h-9 rounded-full flex items-center justify-center" aria-label="Bildirimler">
               <i data-lucide="bell" class="w-4 h-4"></i>
-              ${unreadCount > 0 ? `<span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#c25b3f] text-white text-[10px] font-bold flex items-center justify-center shadow-sm">${unreadCount > 9 ? '9+' : unreadCount}</span>` : ''}
-            </button>
-            <button id="header-dark-mode-btn" type="button" class="w-9 h-9 rounded-full bg-white border border-black/10 flex items-center justify-center text-[#1c2520]" title="${state.darkMode ? 'Açık temaya geç' : 'Koyu temaya geç'}" aria-label="Karanlık mod">
-              <i data-lucide="${state.darkMode ? 'sun' : 'moon'}" class="w-4 h-4 ${state.darkMode ? 'text-[#d99b26]' : 'text-[#2f6f4e]'}"></i>
-            </button>
-            <button id="header-lang-btn" type="button" class="h-9 px-2 rounded-full bg-white border border-black/10 inline-flex items-center justify-center text-[10.5px] font-extrabold text-[#2f6f4e]" title="Dil değiştir / Switch language" aria-label="Dil değiştir">
-              ${state.lang === 'en' ? 'EN' : 'TR'}
-            </button>
-            <button id="open-guide-btn" type="button" class="h-9 px-2.5 rounded-full bg-white border border-black/10 inline-flex items-center justify-center gap-1 text-[#1c2520]" title="${escapeHtml(tr('guide_short'))}" aria-label="Nasıl kullanılır rehberi">
-              <i data-lucide="help-circle" class="w-4 h-4 text-[#2f6f4e]"></i>
-              <span class="text-[10.5px] font-bold hidden sm:inline">${escapeHtml(tr('guide_short'))}</span>
+              ${unreadCount > 0 ? `<span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#d96b43] text-white text-[10px] font-bold flex items-center justify-center shadow-sm">${unreadCount > 9 ? '9+' : unreadCount}</span>` : ''}
             </button>
           </div>
         </header>
@@ -3921,9 +3910,6 @@
         </div>
 
         ${getDueSoonBannerHtml()}
-        ${state.compactHome ? '' : renderNoticeBoardHtml()}
-        ${state.compactHome ? '' : renderWeeklyPollHtml()}
-        ${state.compactHome ? '' : renderTopDemandedHtml()}
         <!-- Circle Segmented Switcher -->
         <div class="grid grid-cols-3 gap-1 p-1 bg-[#ece8df] rounded-2xl mb-3">
           ${CIRCLES.map(c => {
@@ -3935,6 +3921,8 @@
             `;
           }).join('')}
         </div>
+        ${state.compactHome ? '' : renderNoticeBoardHtml()}
+        ${state.compactHome ? '' : renderWeeklyPollHtml()}
 
         ${isNightRestrictionNow() && state.activeCircle === 'mahalle' ? `
           <div class="shield-banner p-3.5 mb-3 flex items-start gap-2.5">
@@ -5650,7 +5638,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v65)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v66)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -5659,8 +5647,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v65)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Sıcak Fildişi &amp; Terracotta Minimalist Tema:</strong> Ferah açık fildişi zemin, yuvarlak mercan <em>+ Eşya Sor</em> butonu, yüzen alt menü çubuğu, altı çizili sade <em>Özet | Rafım | Ayarlar</em> sekmeleri ve yüksek kontrastlı <em>Güvenlik Kalkanı</em>!</div>
+                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v66)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Birebir Sade Ana Sayfa Düzeni:</strong> Tek satır ferah <em>Var mı?</em> başlığı, en üstte <em>Mahalle | Apartman | Arkadaşlar</em> seçici, gerçek terracotta anket çubukları ve çok daha dengeli boş alanlar!</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
