@@ -1,4 +1,4 @@
-const CACHE_NAME = 'varmi-pwa-v60';
+const CACHE_NAME = 'varmi-pwa-v61';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
