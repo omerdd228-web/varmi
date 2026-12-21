@@ -3542,7 +3542,11 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v69)': "✨ What's New (v69)",
+      '✨ Bu Sürümde Ne Yeni? (v70)': "✨ What's New (v70)",
+      '🏠 Şu an teslim edebilir misin?': '🏠 Available to hand over now?',
+      '1 sa': '1 hr',
+      '2 sa': '2 hr',
+      'Şu an müsait': 'Available now',
       'Komşu Güven Kartı': 'Neighbor Trust Card',
       'Güven Kartı ›': 'Trust Card ›',
       'Ortalama Puan': 'Average Rating',
@@ -3641,7 +3645,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v69)', 'Var mı? complete feature guide (v69)'],
+      ['Var mı? güncel özellik rehberi (v70)', 'Var mı? complete feature guide (v70)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -3952,6 +3956,7 @@
                   <i data-lucide="star" class="w-2.5 h-2.5 text-[#d99b26] fill-current"></i>
                   <span>${Number(item.ownerScore || 0).toFixed(1)}</span>
                 </button>
+                ${item.isMine && getAvailableUntilMs() ? `<span class="inline-flex items-center gap-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-[#e6f0ea] text-[#1f4d35]"><span class="w-1.5 h-1.5 rounded-full bg-[#16a34a]"></span>Şu an müsait</span>` : ''}
                 ${item.verified ? `<span title="Kimlik doğrulanmış" class="inline-flex items-center text-[#2f6f4e]"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i></span>` : ''}
                 ${item.highValue ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Değerli Eşya</span>` : ''}${item.isMine ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Senin</span>` : ''}${renderScheduledBadge(item.note)}${renderContactlessBadge(item.note)}${renderConsumableBadge(item.note)}${renderBuildingLockBadge(item.note)}${renderNoisyBadge(item.title)}${item.status === 'open' ? `<span class="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Depozito Yok · Ücretsiz</span>` : ''}
                 <button type="button" data-toggle-fav-title="${escapeHtml(item.title)}" data-toggle-fav-cat="${escapeHtml(item.category)}" class="ml-auto w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${isFavoriteTitle(item.title) ? 'bg-[#fef3f2] text-[#c25b3f]' : 'bg-[#f7f5f0] text-[#7c8580]'}" title="Favorilere ekle/çıkar" aria-label="Favori">
@@ -3983,6 +3988,116 @@
             ${escapeHtml(actionLabel)}
           </button>
         </div>
+      `;
+    }
+
+        const AVAILABLE_KEY = 'varmi_available_until_v1';
+    function getAvailableUntilMs() {
+      try {
+        const val = Number(localStorage.getItem(AVAILABLE_KEY) || 0);
+        if (val > Date.now()) return val;
+        if (val) localStorage.removeItem(AVAILABLE_KEY);
+      } catch (e) {}
+      return 0;
+    }
+    function setAvailableHours(hours) {
+      try {
+        if (!hours || hours <= 0) {
+          localStorage.removeItem(AVAILABLE_KEY);
+          showToast('Müsaitlik rozeti kapatıldı');
+        } else {
+          const until = Date.now() + hours * 3600000;
+          localStorage.setItem(AVAILABLE_KEY, String(until));
+          showToast(hours + ' saat boyunca "Evdeyim / Müsaitim" aktif');
+        }
+      } catch (e) {}
+      render();
+    }
+    function formatAvailableRemaining(untilMs) {
+      const diffMin = Math.max(1, Math.ceil((untilMs - Date.now()) / 60000));
+      const h = Math.floor(diffMin / 60);
+      const m = diffMin % 60;
+      if (h > 0 && m > 0) return `${h}s ${m}dk`;
+      if (h > 0) return `${h} sa`;
+      return `${m} dk`;
+    }
+    function renderAvailableStripHtml() {
+      const until = getAvailableUntilMs();
+      if (until) {
+        return `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 mb-2.5 rounded-2xl bg-[#e6f0ea] border border-[#2f6f4e]/25 text-[#1f4d35] text-[12px]">
+            <div class="flex items-center gap-1.5 font-bold min-w-0">
+              <span class="w-2 h-2 rounded-full bg-[#16a34a] inline-block flex-shrink-0"></span>
+              <span class="truncate">Evdeyim / Müsaitim · ${formatAvailableRemaining(until)} kaldı</span>
+            </div>
+            <button type="button" data-set-available="0" class="px-2.5 py-1 rounded-full bg-white text-[#18181b] border border-[#18181b]/15 text-[11px] font-bold flex-shrink-0 active:scale-95 transition">Kapat</button>
+          </div>
+        `;
+      }
+      return `
+        <div class="flex items-center justify-between gap-2 px-3 py-1.5 mb-2.5 rounded-2xl bg-white border border-[#18181b]/12 text-[#18181b] text-[11.5px]">
+          <span class="font-semibold text-[#52525b] truncate">🏠 Şu an teslim edebilir misin?</span>
+          <div class="flex items-center gap-1.5 flex-shrink-0">
+            <button type="button" data-set-available="1" class="px-2.5 py-1 rounded-full bg-[#fff6d6] border border-[#18181b]/20 text-[#18181b] text-[11px] font-extrabold active:scale-95 transition">1 sa</button>
+            <button type="button" data-set-available="2" class="px-2.5 py-1 rounded-full bg-[#fff6d6] border border-[#18181b]/20 text-[#18181b] text-[11px] font-extrabold active:scale-95 transition">2 sa</button>
+          </div>
+        </div>
+      `;
+    }
+    function parseLoanDurationMinutes(durationStr) {
+      const s = String(durationStr || '').toLowerCase();
+      if (!s) return null;
+      const mMatch = s.match(/(\d+)\s*dk/);
+      if (mMatch) return Number(mMatch[1]);
+      const hMatch = s.match(/(\d+)\s*sa/);
+      if (hMatch) return Number(hMatch[1]) * 60;
+      if (s.includes('akşam')) {
+        const now = new Date();
+        const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 21, 0, 0);
+        return Math.round((target.getTime() - now.getTime()) / 60000);
+      }
+      if (s.includes('yarın')) return 18 * 60;
+      return null;
+    }
+    function renderReturnCountdownBannerHtml() {
+      const activeLoans = (state.requests || []).filter(r => r && r.status === 'borrowed' && (r.isMine || r.offerBy === (state.profile && state.profile.name)));
+      if (!activeLoans.length) return '';
+      const ranked = activeLoans.map(r => {
+        let remMin = null;
+        const durMin = parseLoanDurationMinutes(r.duration);
+        const ts = r.createdAt ? Date.parse(r.createdAt) : 0;
+        if (durMin !== null && ts > 0 && !isNaN(ts)) {
+          remMin = Math.round(((ts + durMin * 60000) - Date.now()) / 60000);
+        } else if (String(r.duration || '').toLowerCase().includes('akşam') && durMin !== null) {
+          remMin = durMin;
+        }
+        return { r, remMin };
+      }).sort((a, b) => {
+        if (a.remMin === null && b.remMin === null) return 0;
+        if (a.remMin === null) return 1;
+        if (b.remMin === null) return -1;
+        return a.remMin - b.remMin;
+      });
+      const top = ranked[0];
+      const item = top.r;
+      const rem = top.remMin;
+      let label = `Aktif ödünç: ${escapeHtml(item.title || 'Eşya')}`;
+      let badge = 'İade ›';
+      if (rem !== null && rem <= 0) {
+        label = `İade süresi doldu · ${escapeHtml(item.title || 'Eşya')}`;
+        badge = 'Şimdi Aç ›';
+      } else if (rem !== null && rem <= 120) {
+        label = `İadeye ${rem} dk kaldı · ${escapeHtml(item.title || 'Eşya')}`;
+        badge = 'Aç ›';
+      }
+      return `
+        <button type="button" data-open-detail="${escapeHtml(item.id)}" class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 mb-2.5 rounded-2xl bg-[#18181b] text-white border border-[#18181b] text-left shadow-sm active:scale-[0.99] transition">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#f5b800] flex-shrink-0"></span>
+            <span class="text-[12px] font-bold truncate">${label}</span>
+          </div>
+          <span class="text-[11px] font-extrabold text-[#18181b] bg-[#f5b800] px-2.5 py-1 rounded-full flex-shrink-0">${badge}</span>
+        </button>
       `;
     }
 
@@ -4097,6 +4212,8 @@
           }
           return '';
         })()}
+        ${renderReturnCountdownBannerHtml()}
+        ${renderAvailableStripHtml()}
         <button id="open-create-btn" type="button" class="btn-primary w-full py-3.5 text-[15px] flex items-center justify-center gap-2 shadow-sm" ${(isNightRestrictionNow() && state.activeCircle === 'mahalle') || !getAccountStanding().canAct ? 'disabled' : ''}>
           <i data-lucide="plus" class="w-4 h-4"></i>
           <span>Eşya Sor</span>
@@ -5808,7 +5925,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v69)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v70)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -5817,8 +5934,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v69)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Fotoğraf Zaman Damgası:</strong> Teslim ve iade fotoğraflarının köşesine otomatik <em>TESLİM / İADE · tarih saat</em> damgası eklenir.<br/>• <strong>Komşu Güven Kartı:</strong> Karttaki puan rozetine veya talep detayındaki komşu adına dokunarak ortalama puanı, tamamlanan işlemleri, zamanında iade oranını ve son kayıtları tek bakışta gör.<br/>• <strong>Kilitli Sarı Buton:</strong> Gece kısıtlamasında <em>+ Eşya Sor</em> butonu tekrar sevilen soluk güneş sarısı görünümüne döndü.</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v70)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Evdeyim / Müsaitim Rozeti:</strong> Ana sayfadan tek dokunuşla <em>1 sa</em> veya <em>2 sa</em> müsaitlik rozeti aç; süresi dolunca kendiliğinden kapansın.<br/>• <strong>İade Geri Sayım Şeridi:</strong> Aktif ödünçlerde iadeye az kaldığında veya süre dolduğunda ana sayfanın üstünde siyah-sarı geri sayım şeridi belirir; tek dokunuşla detayı açar.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -9186,6 +9303,13 @@
       }
     });
     document.addEventListener('click', (e) => {
+      const avBtn = e.target && e.target.closest ? e.target.closest('[data-set-available]') : null;
+      if (avBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        setAvailableHours(Number(avBtn.getAttribute('data-set-available') || 0));
+        return;
+      }
       const btn = e.target && e.target.closest ? e.target.closest('[data-open-trust-card]') : null;
       if (!btn) return;
       e.preventDefault();
