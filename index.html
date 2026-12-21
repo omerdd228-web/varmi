@@ -2549,6 +2549,29 @@
       return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${isFree ? 'bg-[#f0fdf4] text-[#166534]' : 'bg-[#fff7ed] text-[#9a3412]'}">🐾 ${escapeHtml(val)}</span>`;
     }
 
+    function renderCareBadge(rawNote) {
+      const m = String(rawNote || '').match(/\[Bakım:\s*([^\]]+)\]/i);
+      if (!m) return '';
+      return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#fef2f2] text-[#991b1b]">⚠️ ${escapeHtml(m[1].trim())}</span>`;
+    }
+
+    function getLocalStorageUsageLabel() {
+      try {
+        let bytes = 0;
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i) || '';
+          const v = localStorage.getItem(k) || '';
+          bytes += (k.length + v.length) * 2;
+        }
+        if (bytes < 1024) return bytes + ' B';
+        const kb = bytes / 1024;
+        if (kb < 1024) return kb.toFixed(1) + ' KB';
+        return (kb / 1024).toFixed(2) + ' MB';
+      } catch (e) {
+        return '—';
+      }
+    }
+
     function getSunsetTipHtml() {
       const now = new Date();
       const m = now.getMonth();
@@ -3133,7 +3156,14 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v59)': "✨ What's New (v59)",
+      '✨ Bu Sürümde Ne Yeni? (v60)': "✨ What's New (v60)",
+      '🌿 Sade Görünüm': '🌿 Clean View',
+      '✨ Tüm Panoları Göster': '✨ Show All Panels',
+      '⚠️ Hassasiyet / Bakım Uyarısı': '⚠️ Care / Fragility Warning',
+      'Kırılabilir': 'Fragile',
+      'Su değdirme': 'Keep dry',
+      'Ağır eşya': 'Heavy item',
+      'Arşivlenen duyuru ve eski aramaları temizler': 'Clears archived notices & recent searches',
       '⚙️ Ek Seçenekler & Güvenlik (Acil, Temassız, Kilitle)': '⚙️ More Options & Safety (Urgent, Contactless, Lock)',
       '✨ Ek Güven & Teknik Detaylar (İsteğe bağlı)': '✨ Extra Trust & Tech Details (Optional)',
       '🐾 Evcil Hayvan / Alerjen Notu': '🐾 Pet / Allergen Note',
@@ -3205,7 +3235,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v59)', 'Var mı? complete feature guide (v59)'],
+      ['Var mı? güncel özellik rehberi (v60)', 'Var mı? complete feature guide (v60)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -3608,7 +3638,10 @@
           </div>
         </header>
 
-        <div class="flex items-center justify-end -mt-1 mb-2">
+        <div class="flex items-center justify-between -mt-1 mb-2">
+          <button id="toggle-compact-home-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-bold transition ${state.compactHome ? 'bg-[#2f6f4e] text-white' : 'bg-[#ece8df] text-[#525b55]'}">
+            <span>${state.compactHome ? '✨ Tüm Panoları Göster' : '🌿 Sade Görünüm'}</span>
+          </button>
           <button type="button" data-open-guide-inline="1" class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2f6f4e]">
             <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
             <span>${escapeHtml(tr('guide_inline'))}</span>
@@ -3616,9 +3649,9 @@
         </div>
 
         ${getDueSoonBannerHtml()}
-        ${renderNoticeBoardHtml()}
-        ${renderWeeklyPollHtml()}
-        ${renderTopDemandedHtml()}
+        ${state.compactHome ? '' : renderNoticeBoardHtml()}
+        ${state.compactHome ? '' : renderWeeklyPollHtml()}
+        ${state.compactHome ? '' : renderTopDemandedHtml()}
         <!-- Circle Segmented Switcher -->
         <div class="grid grid-cols-3 gap-1 p-1 bg-[#ece8df] rounded-2xl mb-3">
           ${CIRCLES.map(c => {
@@ -3938,7 +3971,7 @@
                         <span class="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-black/65 text-white text-[10.5px] font-semibold">Büyütmek için dokun</span>
                       </button>
                     ` : ''}
-                    ${item.offerNote ? (() => { const m = parseOfferNoteMeta(item.offerNote); return `<div class="bg-[#f7f5f0] rounded-xl px-3 py-2 text-[12px] text-[#1c2520] flex flex-wrap items-center gap-1.5">${renderOfferConditionBadge(item.offerNote)}${renderHygieneBadge(item.offerNote)}${renderPetAllergenBadge(item.offerNote)}${renderGuideLinkBadge(item.offerNote)}${m.note ? `<span><strong>Not:</strong> ${escapeHtml(m.note.replace(/\[Kılavuz:[^\]]+\]/gi, '').replace(/\[Hijyen:[^\]]+\]/gi, '').replace(/\[Alerjen:[^\]]+\]/gi, '').trim())}</span>` : ''}</div>`; })() : ''}
+                    ${item.offerNote ? (() => { const m = parseOfferNoteMeta(item.offerNote); return `<div class="bg-[#f7f5f0] rounded-xl px-3 py-2 text-[12px] text-[#1c2520] flex flex-wrap items-center gap-1.5">${renderOfferConditionBadge(item.offerNote)}${renderHygieneBadge(item.offerNote)}${renderPetAllergenBadge(item.offerNote)}${renderCareBadge(item.offerNote)}${renderGuideLinkBadge(item.offerNote)}${m.note ? `<span><strong>Not:</strong> ${escapeHtml(m.note.replace(/\[Kılavuz:[^\]]+\]/gi, '').replace(/\[Hijyen:[^\]]+\]/gi, '').replace(/\[Alerjen:[^\]]+\]/gi, '').replace(/\[Bakım:[^\]]+\]/gi, '').trim())}</span>` : ''}</div>`; })() : ''}
                     ${item.isMine ? `
                       <div class="grid grid-cols-2 gap-2 pt-1">
                         <button type="button" data-reject-offer="${escapeHtml(item.id)}" class="btn-soft py-2.5 text-[12.5px] text-[#b42318]">Uygun Değil</button>
@@ -4768,6 +4801,14 @@
           <span>3 Kartlık Uygulama Tanıtımını Gör</span>
         </button>
 
+        <div class="card p-3 mt-2.5 flex items-center justify-between gap-2 text-[11.5px]">
+          <div class="min-w-0">
+            <div class="font-bold text-[#1c2520]">💾 Cihaz Hafızası: ${escapeHtml(getLocalStorageUsageLabel())}</div>
+            <div class="text-[10px] text-[#66706a]">Arşivlenen duyuru ve eski aramaları temizler</div>
+          </div>
+          <button id="clean-old-history-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-[#ece8df] text-[#1c2520] text-[10.5px] font-bold flex-shrink-0">Temizle</button>
+        </div>
+
         <button id="clear-cache-update-btn" type="button" class="btn-soft w-full mt-2.5 py-2.5 text-[12.5px] flex items-center justify-center gap-1.5 text-[#075985]">
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
           <span>Önbelleği Temizle &amp; Güncelle</span>
@@ -4925,7 +4966,7 @@
                       <span class="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-black/65 text-white text-[10.5px] font-semibold">Büyütmek için dokun</span>
                     </button>
                   ` : ''}
-                  ${item.offerNote ? (() => { const m = parseOfferNoteMeta(item.offerNote); return `<div class="text-[12px] text-[#525b55] flex flex-wrap items-center gap-1.5">${renderOfferConditionBadge(item.offerNote)}${renderHygieneBadge(item.offerNote)}${renderPetAllergenBadge(item.offerNote)}${renderGuideLinkBadge(item.offerNote)}${m.note ? `<span><strong>Not:</strong> ${escapeHtml(m.note.replace(/\[Kılavuz:[^\]]+\]/gi, '').replace(/\[Hijyen:[^\]]+\]/gi, '').replace(/\[Alerjen:[^\]]+\]/gi, '').trim())}</span>` : ''}</div>`; })() : ''}
+                  ${item.offerNote ? (() => { const m = parseOfferNoteMeta(item.offerNote); return `<div class="text-[12px] text-[#525b55] flex flex-wrap items-center gap-1.5">${renderOfferConditionBadge(item.offerNote)}${renderHygieneBadge(item.offerNote)}${renderPetAllergenBadge(item.offerNote)}${renderCareBadge(item.offerNote)}${renderGuideLinkBadge(item.offerNote)}${m.note ? `<span><strong>Not:</strong> ${escapeHtml(m.note.replace(/\[Kılavuz:[^\]]+\]/gi, '').replace(/\[Hijyen:[^\]]+\]/gi, '').replace(/\[Alerjen:[^\]]+\]/gi, '').replace(/\[Bakım:[^\]]+\]/gi, '').trim())}</span>` : ''}</div>`; })() : ''}
                 </div>
               ` : ''}
 
@@ -5054,6 +5095,16 @@
                         <option value="">Belirtme (İsteğe bağlı)</option>
                         <option value="Evcil hayvan olmayan evden">Evcil hayvan olmayan evden</option>
                         <option value="Kedi / köpek tüyü olabilir">Kedi / köpek tüyü olabilir</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label for="offer-care-select" class="text-[11px] font-bold text-[#1c2520] block mb-1">⚠️ Hassasiyet / Bakım Uyarısı</label>
+                      <select id="offer-care-select" class="w-full bg-[#f7f5f0] border border-black/10 rounded-xl px-3 py-2 text-[12px] focus:outline-none focus:border-[#2f6f4e]">
+                        <option value="">Belirtme (İsteğe bağlı)</option>
+                        <option value="Kırılabilir">Kırılabilir</option>
+                        <option value="Su değdirme">Su değdirme</option>
+                        <option value="Ağır eşya">Ağır eşya</option>
                       </select>
                     </div>
 
@@ -5275,7 +5326,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v59)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v60)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -5284,8 +5335,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v59)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Daha Sade Arayüz:</strong> Ek seçenekler açılır-kapanır kartlarda toplandı, ekranlar ferahladı.<br>• <strong>Alerjen / Evcil Hayvan Notu &amp; Takas:</strong> Tekliflerde evcil hayvan notu + Rafta Ödünç / Ücretsiz / Takas modu.<br>• <strong>Gece Güvenlik Kısayolları &amp; Bakım:</strong> Akşam buluşmaları için aydınlık nokta önerileri + genel kod temizliği.</div>
+                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v60)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Ana Sayfa Sade Görünüm:</strong> Tek dokunuşla panoları gizleyip sadece talepleri gör.<br>• <strong>Cihaz Hafızası Göstergesi:</strong> Profilde yerel veri boyutunu gör ve eski geçmişi temizle.<br>• <strong>Hassasiyet / Bakım Rozeti:</strong> Tekliflerde Kırılabilir, Su değdirme veya Ağır eşya uyarısı.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -6150,7 +6201,10 @@
           const petEl = document.getElementById('offer-pet-select');
           const petVal = petEl ? petEl.value.trim() : '';
           const petTag = petVal ? ('[Alerjen: ' + petVal + ']') : '';
-          const note = [condTag, hygTag, petTag, rawNote, gTag].filter(Boolean).join(' ');
+          const careEl = document.getElementById('offer-care-select');
+          const careVal = careEl ? careEl.value.trim() : '';
+          const careTag = careVal ? ('[Bakım: ' + careVal + ']') : '';
+          const note = [condTag, hygTag, petTag, careTag, rawNote, gTag].filter(Boolean).join(' ');
           item.status = 'pending_approval';
           item.offerPhotoUrl = pendingOfferPhoto;
           item.offerNote = note;
@@ -7892,6 +7946,29 @@
           render();
           showToast('Erteleme isteği karşı tarafa gönderildi!');
         }
+        return;
+      }
+      const compactBtn = e.target.closest('#toggle-compact-home-btn');
+      if (compactBtn) {
+        e.preventDefault();
+        state.compactHome = !state.compactHome;
+        saveState();
+        playFeedback('tap');
+        render();
+        showToast(state.compactHome ? 'Sade Görünüm açıldı.' : 'Tüm panolar tekrar gösteriliyor.');
+        return;
+      }
+      const cleanOldBtn = e.target.closest('#clean-old-history-btn');
+      if (cleanOldBtn) {
+        e.preventDefault();
+        const prevA = Array.isArray(state.archivedNotices) ? state.archivedNotices.length : 0;
+        const prevS = Array.isArray(state.recentSearches) ? state.recentSearches.length : 0;
+        state.archivedNotices = [];
+        state.recentSearches = [];
+        saveState();
+        playFeedback('success');
+        render();
+        showToast('Eski geçmiş temizlendi (' + (prevA + prevS) + ' kayıt silindi).');
         return;
       }
       const saveReqEmgBtn = e.target.closest('#save-req-emg-btn');
