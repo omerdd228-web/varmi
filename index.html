@@ -2346,6 +2346,15 @@
       } catch (e) {}
     }
 
+    function isNoisyItem(title) {
+      return /matkap|taşlama|testere|süpürge|çekiç|darbeli|blender|mikser|kırıcı/.test(String(title || '').toLowerCase());
+    }
+
+    function renderNoisyBadge(title) {
+      if (!isNoisyItem(title)) return '';
+      return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#fef3c7] text-[#92400e]">🔇 Gündüz kullanımı önerilir</span>`;
+    }
+
     function getReliabilityStats() {
       const done = (state && Array.isArray(state.requests) ? state.requests : []).filter(r => r && r.status === 'done');
       if (!done.length) return { onTimePct: 100, speedLabel: 'Hızlı yanıt' };
@@ -3019,7 +3028,17 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v54)': "✨ What's New (v54)",
+      '✨ Bu Sürümde Ne Yeni? (v55)': "✨ What's New (v55)",
+      '🔇 Gündüz kullanımı önerilir': '🔇 Daytime use recommended',
+      'Yarına Ertele İste (Saat Seç)': 'Request Defer to Tomorrow (Pick Time)',
+      'Yarına Erteleme İste': 'Defer Return to Tomorrow',
+      'Özel Saat Seç': 'Choose Custom Time',
+      'Erteleme İsteğini Gönder': 'Send Defer Request',
+      '❓ Sık Sorulan Güvenlik Soruları (SSS)': '❓ Safety FAQ',
+      'Tamamen ücretsiz mi?': 'Is it completely free?',
+      'Ev adresim diğer komşulara görünüyor mu?': 'Is my home address visible to neighbors?',
+      'Eşyama zarar gelirse veya yanlış fotoğraf gelirse?': 'What if my item is damaged or the photo is wrong?',
+      'İtiraz sistemi nasıl çalışır?': 'How does the appeal system work?',
       'Acil Durum Kişisi (Zorunlu)': 'Emergency Contact (Required)',
       'Ad / Yakınlık': 'Name / Relationship',
       'Telefon Numarası': 'Phone Number',
@@ -3046,7 +3065,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v54)', 'Var mı? complete feature guide (v54)'],
+      ['Var mı? güncel özellik rehberi (v55)', 'Var mı? complete feature guide (v55)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -3113,6 +3132,8 @@
       ['Acil durum kişisi kaydedildi!', 'Emergency contact saved!'],
       ['Önbellek temizleniyor, yenileniyor...', 'Clearing cache and reloading...'],
       ['⏱ Zamanında iade:', '⏱ On-time return:'],
+      ['İade etmek istediğin saati seç.', 'Choose the return time that works for you.'],
+      ['Erteleme isteği karşı tarafa gönderildi!', 'Defer request sent to the neighbor!'],
       [' dk önce', 'm ago'],
       [' sa önce', 'h ago'],
       ['Az önce', 'Just now'],
@@ -3346,7 +3367,7 @@
               <div class="flex items-center gap-1.5 flex-wrap">
                 <h3 class="text-[16px] font-bold tracking-tight text-[#1c2520] leading-snug">${escapeHtml(item.title)}</h3>
                 ${item.verified ? `<span title="Kimlik doğrulanmış" class="inline-flex items-center text-[#2f6f4e]"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i></span>` : ''}
-                ${item.highValue ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Değerli Eşya</span>` : ''}${item.isMine ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Senin</span>` : ''}${renderScheduledBadge(item.note)}${renderContactlessBadge(item.note)}${item.status === 'open' ? `<span class="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Depozito Yok · Ücretsiz</span>` : ''}
+                ${item.highValue ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Değerli Eşya</span>` : ''}${item.isMine ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Senin</span>` : ''}${renderScheduledBadge(item.note)}${renderContactlessBadge(item.note)}${renderNoisyBadge(item.title)}${item.status === 'open' ? `<span class="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Depozito Yok · Ücretsiz</span>` : ''}
                 <button type="button" data-toggle-fav-title="${escapeHtml(item.title)}" data-toggle-fav-cat="${escapeHtml(item.category)}" class="ml-auto w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${isFavoriteTitle(item.title) ? 'bg-[#fef3f2] text-[#c25b3f]' : 'bg-[#f7f5f0] text-[#7c8580]'}" title="Favorilere ekle/çıkar" aria-label="Favori">
                   <i data-lucide="heart" class="w-3.5 h-3.5 ${isFavoriteTitle(item.title) ? 'fill-current' : ''}"></i>
                 </button>
@@ -3965,6 +3986,12 @@
                       <span>Takvime Ekle</span>
                     </button>
                   </div>
+                  ${item.status === 'borrowed' ? `
+                    <button type="button" data-open-defer="${escapeHtml(item.id)}" class="w-full py-2 mt-1.5 rounded-xl bg-[#f6ede4] text-[#a8652e] text-[11.5px] font-bold inline-flex items-center justify-center gap-1.5 active:scale-[0.99] transition">
+                      <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                      <span>Yarına Ertele İste (Saat Seç)</span>
+                    </button>
+                  ` : ''}
 
                   <div class="grid grid-cols-2 gap-2 pt-1">
                     <button type="button" data-cancel-loan="${escapeHtml(item.id)}" class="btn-soft py-2 text-[12px]">${item.status === 'borrowed' ? 'Sorun Bildir' : 'İçime sinmedi · Çık'}</button>
@@ -4972,6 +4999,32 @@
             </div>
           </div>
         `;
+      } else if (activeModal.type === 'deferReturn') {
+        const target = (state.requests || []).find(r => r.id === activeModal.id);
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h2 class="text-[17px] font-extrabold">Yarına Erteleme İste</h2>
+                  <p class="text-[11.5px] text-[#66706a]">${target ? escapeHtml(target.title) + ' · ' : ''}İade etmek istediğin saati seç.</p>
+                </div>
+                <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-1.5 mb-3">
+                ${['09:00', '11:00', '13:00', '16:00', '19:00'].map(t => `<button type="button" data-defer-time-preset="${t}" class="px-3 py-1.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e] text-[12px] font-bold">${t}</button>`).join('')}
+              </div>
+              <div class="mb-3">
+                <label class="text-[12px] font-bold text-[#1c2520] block mb-1">Özel Saat Seç</label>
+                <input id="defer-time-input" type="time" value="11:00" class="w-full bg-[#f7f5f0] border border-black/10 rounded-xl px-3 py-2.5 text-[14px] font-bold" />
+              </div>
+              <button id="submit-defer-btn" data-defer-id="${escapeHtml(activeModal.id || '')}" type="button" class="btn-primary w-full py-3.5 text-[14px]">Erteleme İsteğini Gönder</button>
+            </div>
+          </div>
+        `;
       } else if (activeModal.type === 'emergencyRequired') {
         root.innerHTML = `
           <div class="sheet-backdrop">
@@ -5011,7 +5064,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v54)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v55)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -5020,8 +5073,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v54)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Zorunlu Acil Durum Kişisi:</strong> İlk girişte güvenlik için bir yakın eklemek zorunlu.<br>• <strong>Zamanında İade % Rozeti:</strong> Profilde güven ve yanıt hızı özeti.<br>• <strong>Önbelleği Temizle &amp; Güncelle:</strong> Verileri silmeden tek tıkla en yeni sürüme geç.</div>
+                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v55)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Gürültülü Alet Nezaket Etiketi:</strong> Matkap, süpürge vb. için gündüz kullanım hatırlatması.<br>• <strong>Yarına Ertele (Saat Seçmeli):</strong> İstediğin iade saatini seçip karşı tarafa sor.<br>• <strong>Mini Güvenlik SSS:</strong> Rehberin en altında sık sorulan sorular.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -5090,6 +5143,25 @@
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">17. En Çok Arananlar, Favori Komşular, Depozito Yok &amp; Arşiv</div>
                   <div class="text-[#66706a]">Ana sayfada <strong>En çok aranan ilk 3 eşya</strong>ya dokunup arama yapabilir, açık kartlarda <strong>Depozito Yok · Ücretsiz</strong> rozetini görebilir, <strong>Profil</strong>de <strong>Favori Komşularım</strong> listeni yönetebilir ve <strong>Duyuru Arşivi</strong>nden eski duyuruları <strong>Yeniden Aç</strong>abilirsin.</div>
+                </div>
+                <div class="card p-3 space-y-2">
+                  <div class="font-extrabold text-[#1c2520] text-[12px]">❓ Sık Sorulan Güvenlik Soruları (SSS)</div>
+                  <details class="border-t border-black/5 pt-1.5">
+                    <summary class="font-semibold text-[#1c2520] cursor-pointer">Tamamen ücretsiz mi?</summary>
+                    <p class="text-[#66706a] mt-1">Evet. Var mı? depozito veya komisyon almaz; yalnızca komşuluk güveni ve 4 haneli PIN/QR ile çalışır.</p>
+                  </details>
+                  <details class="border-t border-black/5 pt-1.5">
+                    <summary class="font-semibold text-[#1c2520] cursor-pointer">Ev adresim diğer komşulara görünüyor mu?</summary>
+                    <p class="text-[#66706a] mt-1">Hayır. Açık taleplerde ~135–180 m kaydırılmış yaklaşık bölge gösterilir; kesin nokta ve yol tarifi sadece onaydan sonra açılır.</p>
+                  </details>
+                  <details class="border-t border-black/5 pt-1.5">
+                    <summary class="font-semibold text-[#1c2520] cursor-pointer">Eşyama zarar gelirse veya yanlış fotoğraf gelirse?</summary>
+                    <p class="text-[#66706a] mt-1">Veriş ve iade fotoğrafları yan yana kıyaslanır. Uyuşmazlık varsa <strong>Tekrar Fotoğraf İste</strong> ile İade Kodu kilitlenir ve uyuşmazlık kaydedilir.</p>
+                  </details>
+                  <details class="border-t border-black/5 pt-1.5">
+                    <summary class="font-semibold text-[#1c2520] cursor-pointer">İtiraz sistemi nasıl çalışır?</summary>
+                    <p class="text-[#66706a] mt-1">Tek kişinin şikâyeti kimseyi kapattırmaz. <strong>Fotoğrafım Doğru · İtiraz Et</strong> butonu ve 3 farklı komşu / %60 oran kuralı haksız bildirimleri önler.</p>
+                  </details>
                 </div>
               </div>
               <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[13.5px] mt-3">Anladım, Kapat</button>
@@ -7533,6 +7605,43 @@
         state.noticeFilter = nfBtn.dataset.noticeFilter || 'all';
         saveState();
         render();
+        return;
+      }
+      const openDeferBtn = e.target.closest('[data-open-defer]');
+      if (openDeferBtn) {
+        e.preventDefault();
+        activeModal = { type: 'deferReturn', id: openDeferBtn.dataset.openDefer };
+        renderModal();
+        return;
+      }
+      const defPresetBtn = e.target.closest('[data-defer-time-preset]');
+      if (defPresetBtn) {
+        e.preventDefault();
+        const ti = document.getElementById('defer-time-input');
+        if (ti) ti.value = defPresetBtn.dataset.deferTimePreset || '11:00';
+        playFeedback('tap');
+        return;
+      }
+      const subDeferBtn = e.target.closest('#submit-defer-btn');
+      if (subDeferBtn) {
+        e.preventDefault();
+        const id = subDeferBtn.dataset.deferId;
+        const chosen = (document.getElementById('defer-time-input')?.value || '').trim();
+        if (!chosen) {
+          showToast('Lütfen bir saat seç.');
+          return;
+        }
+        const item = (state.requests || []).find(r => r.id === id);
+        if (item) {
+          item.messages = normalizeMessages(item.messages);
+          item.messages.push({ sender: 'me', text: `📅 Erteleme isteği: Yarın saat ${chosen} civarında iade edebilir miyim?` });
+          updateRequestDb(item);
+          saveState();
+          playFeedback('success');
+          activeModal = null;
+          render();
+          showToast('Erteleme isteği karşı tarafa gönderildi!');
+        }
         return;
       }
       const saveReqEmgBtn = e.target.closest('#save-req-emg-btn');
