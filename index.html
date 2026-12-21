@@ -2482,6 +2482,26 @@
       return (Array.isArray(state.favoriteNeighbors) ? state.favoriteNeighbors : []).some(n => String(n).toLowerCase() === clean);
     }
 
+    function renderConsumableBadge(rawNote) {
+      if (!String(rawNote || '').includes('[Sarf]')) return '';
+      return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#f3e8ff] text-[#6b21a8]">♻️ Sarf / İadesiz</span>`;
+    }
+
+    function getSunsetTipHtml() {
+      const now = new Date();
+      const m = now.getMonth();
+      // Approximate sunset time for Turkey (HH:MM)
+      const sunsetH = (m === 11 || m === 0 || m === 1) ? 17.65 : ((m >= 5 && m <= 7) ? 20.45 : 18.75);
+      const curH = now.getHours() + now.getMinutes() / 60;
+      const ssHour = Math.floor(sunsetH);
+      const ssMin = Math.round((sunsetH - ssHour) * 60);
+      const ssLabel = String(ssHour).padStart(2, '0') + ':' + String(ssMin).padStart(2, '0');
+      if (curH >= sunsetH - 1.5 && curH < 22) {
+        return `<div class="mt-1.5 px-2.5 py-1.5 rounded-xl bg-[#fef3c7] text-[#92400e] text-[11px] font-semibold">🌆 Gün batımı ~${ssLabel} · aydınlık ve kamusal nokta seç</div>`;
+      }
+      return '';
+    }
+
     function renderContactlessBadge(rawNote) {
       if (!String(rawNote || '').includes('[Temassız]')) return '';
       return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#e0f2fe] text-[#075985]">🚪 Temassız</span>`;
@@ -3051,7 +3071,15 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v56)': "✨ What's New (v56)",
+      '✨ Bu Sürümde Ne Yeni? (v57)': "✨ What's New (v57)",
+      '♻️ Sarf / İadesiz': '♻️ Consumable / Keep',
+      '♻️ Sarf malzeme (İadesiz)': '♻️ Consumable (No return)',
+      'Esnek': 'Flexible',
+      'Max 3 sa': 'Max 3h',
+      'Max 1 gün': 'Max 1 day',
+      'Hafta sonu': 'Weekend',
+      '💬 Öneri & Hata Bildir': '💬 Feedback & Bug Report',
+      'Geri Bildirimi Paylaş / Kopyala': 'Share / Copy Feedback',
       '▶ Kullanım Linki': '▶ Guide Link',
       'Kullanım Kılavuzu / Video Linki (İsteğe bağlı)': 'User Guide / Video Link (Optional)',
       'Sağdaki banktayım': 'By the right bench',
@@ -3094,7 +3122,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v56)', 'Var mı? complete feature guide (v56)'],
+      ['Var mı? güncel özellik rehberi (v57)', 'Var mı? complete feature guide (v57)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -3165,6 +3193,10 @@
       ['Erteleme isteği karşı tarafa gönderildi!', 'Defer request sent to the neighbor!'],
       ['aktif işlemin var · tek buluşmada teslim edebilirsin', 'active exchanges · combine in one meetup'],
       ['https://youtube.com/... veya kılavuz linki', 'https://youtube.com/... or guide link'],
+      ['Vida, pil, bant gibi geri verilmeyen ihtiyaç', 'Items not returned like screws, batteries, tape'],
+      ['Yeni bir fikir veya karşılaştığın bir sorunu yaz...', 'Share an idea or report an issue...'],
+      ['Geri bildirimin panoya kopyalandı!', 'Feedback copied to clipboard!'],
+      ['Max süre güncellendi:', 'Max duration updated:'],
       [' dk önce', 'm ago'],
       [' sa önce', 'h ago'],
       ['Az önce', 'Just now'],
@@ -3398,7 +3430,7 @@
               <div class="flex items-center gap-1.5 flex-wrap">
                 <h3 class="text-[16px] font-bold tracking-tight text-[#1c2520] leading-snug">${escapeHtml(item.title)}</h3>
                 ${item.verified ? `<span title="Kimlik doğrulanmış" class="inline-flex items-center text-[#2f6f4e]"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i></span>` : ''}
-                ${item.highValue ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Değerli Eşya</span>` : ''}${item.isMine ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Senin</span>` : ''}${renderScheduledBadge(item.note)}${renderContactlessBadge(item.note)}${renderNoisyBadge(item.title)}${item.status === 'open' ? `<span class="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Depozito Yok · Ücretsiz</span>` : ''}
+                ${item.highValue ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Değerli Eşya</span>` : ''}${item.isMine ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Senin</span>` : ''}${renderScheduledBadge(item.note)}${renderContactlessBadge(item.note)}${renderConsumableBadge(item.note)}${renderNoisyBadge(item.title)}${item.status === 'open' ? `<span class="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Depozito Yok · Ücretsiz</span>` : ''}
                 <button type="button" data-toggle-fav-title="${escapeHtml(item.title)}" data-toggle-fav-cat="${escapeHtml(item.category)}" class="ml-auto w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${isFavoriteTitle(item.title) ? 'bg-[#fef3f2] text-[#c25b3f]' : 'bg-[#f7f5f0] text-[#7c8580]'}" title="Favorilere ekle/çıkar" aria-label="Favori">
                   <i data-lucide="heart" class="w-3.5 h-3.5 ${isFavoriteTitle(item.title) ? 'fill-current' : ''}"></i>
                 </button>
@@ -4537,6 +4569,7 @@
                   </div>
                 </div>
                 <div class="flex items-center gap-0.5 flex-shrink-0">
+                  <button type="button" data-cycle-shelf-max="${escapeHtml(i.id)}" class="px-2 py-0.5 rounded-full bg-[#ece8df] text-[#1c2520] text-[9.5px] font-bold flex-shrink-0" title="Max ödünç süresi">${escapeHtml(i.maxDuration || 'Esnek')}</button>
                   <button type="button" data-edit-shelf-note="${escapeHtml(i.id)}" class="text-[#7c8580] hover:text-[#2f6f4e] p-1" title="Bakım notu" aria-label="Bakım notu">
                     <i data-lucide="wrench" class="w-3.5 h-3.5"></i>
                   </button>
@@ -5108,7 +5141,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v56)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v57)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -5117,8 +5150,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v56)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Aynı Komşu Tek Buluşma:</strong> Birden fazla aktif işlemde tek teslim hatırlatıcısı.<br>• <strong>Kullanım Linki:</strong> Teklifte isteğe bağlı kılavuz/video linki ekleme.<br>• <strong>Buluşmada Tanıma İpucu:</strong> Tek tık kıyafet/konum tanıma baloncukları.</div>
+                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v57)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Gün Batımı İpucu:</strong> Erken kararan akşamlarda aydınlık nokta hatırlatması.<br>• <strong>Max Ödünç Süresi:</strong> Raftaki her eşya için kendi süre sınırını seç.<br>• <strong>Sarf / İadesiz &amp; Geri Bildirim Kutusu:</strong> Pil/vida ayrımı ve hızlı öneri alanı.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -5206,6 +5239,11 @@
                     <summary class="font-semibold text-[#1c2520] cursor-pointer">İtiraz sistemi nasıl çalışır?</summary>
                     <p class="text-[#66706a] mt-1">Tek kişinin şikâyeti kimseyi kapattırmaz. <strong>Fotoğrafım Doğru · İtiraz Et</strong> butonu ve 3 farklı komşu / %60 oran kuralı haksız bildirimleri önler.</p>
                   </details>
+                </div>
+                <div class="card p-3 space-y-2">
+                  <div class="font-extrabold text-[#1c2520] text-[12px]">💬 Öneri &amp; Hata Bildir</div>
+                  <textarea id="app-feedback-input" rows="2" maxlength="240" placeholder="Yeni bir fikir veya karşılaştığın bir sorunu yaz..." class="w-full bg-[#f7f5f0] border border-black/10 rounded-xl px-3 py-2 text-[12px] focus:outline-none focus:border-[#2f6f4e]"></textarea>
+                  <button id="send-feedback-btn" type="button" class="btn-soft w-full py-2 text-[12px]">Geri Bildirimi Paylaş / Kopyala</button>
                 </div>
               </div>
               <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[13.5px] mt-3">Anladım, Kapat</button>
@@ -5557,6 +5595,7 @@
                     ${points.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('')}
                   </select>
                   <div id="meeting-weather-tip" class="hidden"></div>
+                  ${getSunsetTipHtml()}
                 </div>
                 <div>
                   <div class="flex items-center justify-between mb-1">
@@ -5605,6 +5644,13 @@
                     <div class="text-[10.5px] text-[#525b55]">Kapıya bırak &amp; fotoğraf at</div>
                   </div>
                   <input id="new-contactless" type="checkbox" class="w-4 h-4 accent-[#075985]" />
+                </label>
+                <label class="flex items-center justify-between bg-[#faf5ff] border border-[#6b21a8]/15 rounded-xl px-3.5 py-2.5 cursor-pointer">
+                  <div>
+                    <div class="text-[12.5px] font-semibold text-[#6b21a8]">♻️ Sarf malzeme (İadesiz)</div>
+                    <div class="text-[10.5px] text-[#525b55]">Vida, pil, bant gibi geri verilmeyen ihtiyaç</div>
+                  </div>
+                  <input id="new-consumable" type="checkbox" class="w-4 h-4 accent-[#6b21a8]" />
                 </label>
                 <button type="submit" class="btn-primary w-full py-3.5 text-[15px]">Çevreye Sor</button>
               </form>
@@ -6215,7 +6261,9 @@
           const schedFormatted = schedEl && schedEl.value ? formatDtLocalShort(schedEl.value) : '';
           const clEl = document.getElementById('new-contactless');
           const clPrefix = clEl && clEl.checked ? '[Temassız] ' : '';
-          const note = (schedFormatted ? ('[Planlı: ' + schedFormatted + '] ') : '') + clPrefix + rawNewNote;
+          const conEl = document.getElementById('new-consumable');
+          const conPrefix = conEl && conEl.checked ? '[Sarf] ' : '';
+          const note = (schedFormatted ? ('[Planlı: ' + schedFormatted + '] ') : '') + clPrefix + conPrefix + rawNewNote;
           const urgent = document.getElementById('new-urgent').checked;
 
           const newReq = {
@@ -7942,6 +7990,49 @@
         playFeedback('tap');
         render();
         showToast('Oyun kaydedildi!');
+        return;
+      }
+      const maxDurBtn = e.target.closest('[data-cycle-shelf-max]');
+      if (maxDurBtn) {
+        e.preventDefault();
+        const sid = maxDurBtn.dataset.cycleShelfMax;
+        const order = ['Esnek', 'Max 3 sa', 'Max 1 gün', 'Hafta sonu'];
+        let nextVal = 'Max 3 sa';
+        state.shelfItems = (Array.isArray(state.shelfItems) ? state.shelfItems : []).map(it => {
+          if (it.id === sid) {
+            const idx = order.indexOf(it.maxDuration || 'Esnek');
+            nextVal = order[(idx + 1) % order.length];
+            return { ...it, maxDuration: nextVal };
+          }
+          return it;
+        });
+        saveState();
+        playFeedback('tap');
+        render();
+        showToast('Max süre güncellendi: ' + nextVal);
+        return;
+      }
+      const fbBtn = e.target.closest('#send-feedback-btn');
+      if (fbBtn) {
+        e.preventDefault();
+        const inp = document.getElementById('app-feedback-input');
+        const txt = inp ? inp.value.trim() : '';
+        if (!txt) {
+          showToast('Lütfen kısa bir not yaz.');
+          return;
+        }
+        const payload = `[Var mı? v57 Geri Bildirim] ${txt}`;
+        if (navigator.share) {
+          navigator.share({ title: 'Var mı? Geri Bildirim', text: payload }).catch(() => {});
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(payload).then(() => {
+            playFeedback('success');
+            if (inp) inp.value = '';
+            showToast('Geri bildirimin panoya kopyalandı!');
+          }).catch(() => showToast(payload));
+        } else {
+          showToast(payload);
+        }
         return;
       }
       const mNoteBtn = e.target.closest('[data-edit-shelf-note]');
