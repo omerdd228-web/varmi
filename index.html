@@ -3542,7 +3542,12 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v70)': "✨ What's New (v70)",
+      '✨ Bu Sürümde Ne Yeni? (v71)': "✨ What's New (v71)",
+      'İlk Buluşma Güvenlik Kontrolü': 'First Meetup Safety Check',
+      'Kamusal ve kalabalık nokta seçildi': 'Public and busy spot selected',
+      'Ortam aydınlık / görüş açık': 'Well-lit / clear visibility',
+      'Zaman damgalı teslim fotoğrafı hazır': 'Timestamped handover photo ready',
+      '🔁 Sık Kullanılanlarım (Hızlı Tekrar)': '🔁 Frequently Used (Quick Repeat)',
       '🏠 Şu an teslim edebilir misin?': '🏠 Available to hand over now?',
       '1 sa': '1 hr',
       '2 sa': '2 hr',
@@ -3645,7 +3650,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v70)', 'Var mı? complete feature guide (v70)'],
+      ['Var mı? güncel özellik rehberi (v71)', 'Var mı? complete feature guide (v71)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -4101,6 +4106,89 @@
       `;
     }
 
+        const RADIUS_STEPS = [100, 200, 300, 500, 1000, 3000, 5000, 10000];
+    function getNextRadiusStep(current) {
+      const cur = Number(current || 500);
+      for (const s of RADIUS_STEPS) {
+        if (s > cur) return s;
+      }
+      return RADIUS_STEPS[RADIUS_STEPS.length - 1];
+    }
+
+    const MEETUP_CHECKS_KEY = 'varmi_meetup_checks_v1';
+    const MEETUP_CHECK_LABELS = [
+      'Kamusal ve kalabalık nokta seçildi',
+      'Ortam aydınlık / görüş açık',
+      'Zaman damgalı teslim fotoğrafı hazır'
+    ];
+    function getMeetupChecks(reqId) {
+      try {
+        const all = JSON.parse(localStorage.getItem(MEETUP_CHECKS_KEY) || '{}');
+        const arr = all[String(reqId)];
+        if (Array.isArray(arr) && arr.length === 3) return arr.map(Boolean);
+      } catch (e) {}
+      return [false, false, false];
+    }
+    function toggleMeetupCheck(reqId, idx) {
+      try {
+        const all = JSON.parse(localStorage.getItem(MEETUP_CHECKS_KEY) || '{}');
+        const arr = getMeetupChecks(reqId);
+        arr[idx] = !arr[idx];
+        all[String(reqId)] = arr;
+        localStorage.setItem(MEETUP_CHECKS_KEY, JSON.stringify(all));
+      } catch (e) {}
+      renderModal();
+    }
+    function renderMeetupChecklistHtml(item) {
+      if (!item || item.status !== 'matched') return '';
+      const checks = getMeetupChecks(item.id);
+      const done = checks.filter(Boolean).length;
+      return `
+        <div class="card p-3.5 mb-3">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="text-[12.5px] font-extrabold text-[#18181b] flex items-center gap-1.5">
+              <i data-lucide="shield-check" class="w-4 h-4 text-[#2f6f4e]"></i>
+              <span>İlk Buluşma Güvenlik Kontrolü</span>
+            </div>
+            <span class="text-[10.5px] font-extrabold px-2 py-0.5 rounded-full ${done === 3 ? 'bg-[#e6f0ea] text-[#1f4d35]' : 'bg-[#fff6d6] text-[#18181b]'}">${done === 3 ? '3/3 Hazır ✓' : done + '/3'}</span>
+          </div>
+          <div class="space-y-1.5">
+            ${MEETUP_CHECK_LABELS.map((lbl, idx) => `
+              <button type="button" data-toggle-meetup-check="${escapeHtml(item.id)}" data-check-idx="${idx}" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl border text-left transition active:scale-[0.99] ${checks[idx] ? 'bg-[#e6f0ea] border-[#2f6f4e]/30 text-[#1f4d35]' : 'bg-[#f8f8f6] border-[#18181b]/12 text-[#18181b]'}">
+                <span class="w-4 h-4 rounded-md border flex items-center justify-center flex-shrink-0 text-[10px] font-black ${checks[idx] ? 'bg-[#2f6f4e] border-[#2f6f4e] text-white' : 'bg-white border-[#18181b]/30 text-transparent'}">✓</span>
+                <span class="text-[12px] font-semibold leading-snug">${lbl}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderFrequentRepeatChipsHtml() {
+      const seen = new Set();
+      const items = [];
+      (state.requests || []).forEach(r => {
+        if (!r || !r.isMine || !r.title) return;
+        const key = String(r.title).trim().toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        items.push({ title: r.title, category: r.category || 'Alet', duration: r.duration || '20 dk' });
+      });
+      if (!items.length) return '';
+      return `
+        <div class="mb-2.5">
+          <div class="text-[11px] font-bold text-[#52525b] mb-1.5">🔁 Sık Kullanılanlarım (Hızlı Tekrar)</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${items.slice(0, 5).map(it => `
+              <button type="button" data-repeat-title="${escapeHtml(it.title)}" data-repeat-cat="${escapeHtml(it.category)}" data-repeat-dur="${escapeHtml(it.duration)}" class="px-2.5 py-1 rounded-full bg-[#fff6d6] border border-[#18181b]/20 text-[#18181b] text-[11.5px] font-bold active:scale-95 transition">
+                ${escapeHtml(it.title)}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
     function formatRadiusLabel(r) {
       return Number(r) >= 1000 ? (Number(r) / 1000) + ' km' : Number(r) + ' m';
     }
@@ -4290,7 +4378,7 @@
                   </div>
                   <p class="text-[14px] font-semibold text-[#1c2520]">Bu çevrede açık talep yok</p>
                   <p class="text-[12.5px] text-[#66706a] mt-1">${outsideRadiusCount > 0 ? `${formatRadiusLabel(state.radius)} içinde talep yok, ancak daha geniş çevrede <strong>${outsideRadiusCount} açık talep</strong> var.` : 'Filtreyi değiştir veya ilk eşya sorusunu sen aç.'}</p>
-                  ${state.activeCircle === 'mahalle' && state.radius < 5000 ? `<button id="expand-radius-btn" type="button" class="btn-soft mt-3.5 px-4 py-2 text-[12.5px]">${state.radius < 500 ? "500 m'ye genişlet" : "5 km'ye genişlet (Tümünü Gör)"}</button>` : ''}
+                  ${state.activeCircle === 'mahalle' && state.radius < 10000 ? `<button id="expand-radius-btn" type="button" class="btn-soft mt-3.5 px-4 py-2 text-[12.5px]">${formatRadiusLabel(getNextRadiusStep(state.radius))}'ye genişlet</button>` : ''}
                 </div>
               `
             }
@@ -5593,6 +5681,7 @@
                     Değerli eşya için Seviye 2 (6 sorunsuz teslim) gerekli
                   </button>
                 ` : canComplete ? `
+                  ${renderMeetupChecklistHtml(item)}
                   <button type="button" data-open-thanks="${escapeHtml(item.id)}" class="btn-primary w-full py-3.5 text-[15px]">
                     Teslim Tamamlandı (+Güven)
                   </button>
@@ -5925,7 +6014,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v70)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v71)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -5934,8 +6023,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v70)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Evdeyim / Müsaitim Rozeti:</strong> Ana sayfadan tek dokunuşla <em>1 sa</em> veya <em>2 sa</em> müsaitlik rozeti aç; süresi dolunca kendiliğinden kapansın.<br/>• <strong>İade Geri Sayım Şeridi:</strong> Aktif ödünçlerde iadeye az kaldığında veya süre dolduğunda ana sayfanın üstünde siyah-sarı geri sayım şeridi belirir; tek dokunuşla detayı açar.</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v71)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Geniş Çevre Yarıçapı:</strong> Artık <em>100 m → 200 m → 300 m → 500 m → 1 km → 3 km → 5 km → 10 km</em> adımlarıyla çevre mesafesini ayarlayabilirsin.<br/>• <strong>İlk Buluşma Güvenlik Kontrolü:</strong> Eşleşme olduğunda detay ekranında 3 maddelik hızlı güvenlik listesi açılır.<br/>• <strong>Sık Kullanılanlarım:</strong> <em>+ Eşya Sor</em> ekranında geçmiş taleplerine tek dokunuşla tekrar doldurma çipleri eklendi.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -6346,6 +6435,7 @@
                     </div>
                   </div>
                 ` : ''}
+                ${renderFrequentRepeatChipsHtml()}
                 <div>
                   <label class="block text-[12.5px] font-semibold text-[#525b55] mb-1">Ne lazım?</label>
                   <input id="new-title" type="text" required maxlength="40" value="${escapeHtml(activeModal.prefillTitle || '')}" placeholder="Örn: Şarjlı vidalama, termos, merdiven..." class="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#2f6f4e]" />
@@ -7323,9 +7413,8 @@
       const radiusBtn = document.getElementById('radius-cycle-btn');
       if (radiusBtn) {
         radiusBtn.addEventListener('click', () => {
-          const steps = [200, 300, 500, 5000];
-          const idx = steps.indexOf(Number(state.radius));
-          const next = steps[(idx + 1) % steps.length];
+          const idx = RADIUS_STEPS.indexOf(Number(state.radius));
+          const next = RADIUS_STEPS[(idx + 1) % RADIUS_STEPS.length];
           state.radius = next;
           saveState();
           render();
@@ -7401,7 +7490,7 @@
       const expandBtn = document.getElementById('expand-radius-btn');
       if (expandBtn) {
         expandBtn.addEventListener('click', () => {
-          state.radius = state.radius < 500 ? 500 : 5000;
+          state.radius = getNextRadiusStep(state.radius);
           saveState();
           render();
           showToast('Çevre yarıçapı ' + formatRadiusLabel(state.radius) + ' olarak genişletildi');
@@ -9303,6 +9392,26 @@
       }
     });
     document.addEventListener('click', (e) => {
+      const chkBtn = e.target && e.target.closest ? e.target.closest('[data-toggle-meetup-check]') : null;
+      if (chkBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleMeetupCheck(chkBtn.getAttribute('data-toggle-meetup-check'), Number(chkBtn.getAttribute('data-check-idx') || 0));
+        return;
+      }
+      const repBtn = e.target && e.target.closest ? e.target.closest('[data-repeat-title]') : null;
+      if (repBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        const tEl = document.getElementById('new-title');
+        const cEl = document.getElementById('new-category');
+        const dEl = document.getElementById('new-duration');
+        if (tEl) tEl.value = repBtn.getAttribute('data-repeat-title') || '';
+        if (cEl && repBtn.getAttribute('data-repeat-cat')) cEl.value = repBtn.getAttribute('data-repeat-cat');
+        if (dEl && repBtn.getAttribute('data-repeat-dur')) dEl.value = repBtn.getAttribute('data-repeat-dur');
+        showToast('Önceki talep bilgileri dolduruldu');
+        return;
+      }
       const avBtn = e.target && e.target.closest ? e.target.closest('[data-set-available]') : null;
       if (avBtn) {
         e.preventDefault();
