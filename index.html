@@ -2559,6 +2559,36 @@
       return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#fef2f2] text-[#991b1b]">⚠️ ${escapeHtml(m[1].trim())}</span>`;
     }
 
+    function getEmergencyPhoneDigits(raw) {
+      const s = String(raw || '');
+      const m = s.match(/(?:\+?90\s*)?0?\d[\d\s\-()]{6,}/);
+      const digits = (m ? m[0] : s).replace(/\D/g, '');
+      return digits.length >= 7 ? digits : '';
+    }
+
+    function getEmergencyWaDigits(raw) {
+      const d = getEmergencyPhoneDigits(raw);
+      if (!d) return '';
+      if (d.startsWith('90') && d.length >= 12) return d;
+      if (d.startsWith('0') && d.length === 11) return '9' + d;
+      if (d.length === 10 && d.startsWith('5')) return '90' + d;
+      return d;
+    }
+
+    function buildEmergencyAlertText(item) {
+      const parts = ['🚨 ACİL DURUM — Var mı? uygulamasından yardım uyarısı!'];
+      if (item) {
+        parts.push('Eşya: ' + (item.title || '—') + ' | Komşu: ' + (item.owner || '—'));
+        if (item.meetingPoint) parts.push('Buluşma noktası: ' + item.meetingPoint);
+      }
+      if (typeof userLocation !== 'undefined' && userLocation && Number.isFinite(userLocation.lat) && Number.isFinite(userLocation.lng)) {
+        parts.push('Konumum: https://maps.google.com/?q=' + userLocation.lat.toFixed(6) + ',' + userLocation.lng.toFixed(6));
+      } else {
+        parts.push('Lütfen hemen benimle iletişime geç.');
+      }
+      return parts.join('\n');
+    }
+
     function getLocalStorageUsageLabel() {
       try {
         let bytes = 0;
@@ -3160,7 +3190,12 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v62)': "✨ What's New (v62)",
+      '✨ Bu Sürümde Ne Yeni? (v63)': "✨ What's New (v63)",
+      '📞 Acil Kişiyi Hemen Ara': '📞 Call Emergency Contact',
+      '💬 SMS Gönder': '💬 Send SMS',
+      '🚨 112 Acil Çağrı Başlat': '🚨 Call 112 Emergency',
+      '📋 Acil Mesajı Kopyala': '📋 Copy Emergency Message',
+      '📍 Canlı GPS konum linki mesaja eklenecek': '📍 Live GPS map link included in alert',
       'Özet': 'Summary',
       'Ayarlar': 'Settings',
       '🧰 Komşuluk & Araçlarım (Beceri, Saat, Kitaplık)': '🧰 Community & Tools (Skills, Hours, Books)',
@@ -3245,7 +3280,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v62)', 'Var mı? complete feature guide (v62)'],
+      ['Var mı? güncel özellik rehberi (v63)', 'Var mı? complete feature guide (v63)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -5388,7 +5423,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v62)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v63)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -5397,8 +5432,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v62)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Profilde 3 Mini Sekme:</strong> <em>Özet | Rafım | Ayarlar</em> sekmeleriyle sıfıra yakın kaydırma, modern ve çok ferah görünüm.<br>• <strong>Tek Dokunuş Geçiş:</strong> Güvenlik &amp; istatistikler Özette, raf &amp; beceriler Rafımda, tema/hafıza/hesap Ayarlarda.</div>
+                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v63)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Gerçek Acil Durum &amp; SOS:</strong> Simülasyon tamamen kaldırıldı! Artık <em>Acil Kişiyi Ara</em>, <em>SMS / WhatsApp ile Canlı Konum Gönder</em> ve <em>112 Acil Çağrı</em> butonları doğrudan telefonunda çalışır.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -5606,15 +5641,37 @@
                   ${item ? `<strong>${escapeHtml(item.meetingPoint)}</strong> · ${escapeHtml(item.owner)} ile aktif buluşma bilgisi hazırlanır.` : 'Acil durum kişine konum ve buluşma bilgisi iletilir.'}
                 </p>
               </div>
-              <div class="card p-3 mt-4 text-[12px] bg-[#f7f5f0]">
-                <div class="font-semibold">Acil Durum Kişisi:</div>
-                <div class="text-[#66706a] mt-0.5">${escapeHtml(state.profile.emergencyContact)}</div>
-              </div>
-              <div class="space-y-2 mt-4">
-                <button id="sim-notify-contact" type="button" class="btn-primary w-full py-3 text-[14px]">Acil Kişime Konum & Uyarı Gönder</button>
-                <button id="sim-call-112" type="button" class="btn-danger w-full py-3 text-[14px]">112 Acil Çağrı Başlat (Simülasyon)</button>
-                <button type="button" data-close-modal="btn" class="btn-soft w-full py-2.5 text-[13px]">Vazgeç</button>
-              </div>
+              ${(() => {
+                const rawEmg = String((state.profile && state.profile.emergencyContact) || localStorage.getItem('varmi_emg_contact_v1') || '').trim();
+                const telNum = getEmergencyPhoneDigits(rawEmg);
+                const waNum = getEmergencyWaDigits(rawEmg);
+                const alertMsg = buildEmergencyAlertText(item);
+                const encMsg = encodeURIComponent(alertMsg);
+                const hasGps = (typeof userLocation !== 'undefined' && userLocation && Number.isFinite(userLocation.lat) && Number.isFinite(userLocation.lng));
+                return `
+                  <div class="card p-3 mt-4 text-[12px] bg-[#f7f5f0]">
+                    <div class="font-semibold text-[#1c2520]">Acil Durum Kişisi:</div>
+                    <div class="text-[#525b55] mt-0.5">${rawEmg ? escapeHtml(rawEmg) : 'Henüz kayıtlı numara yok'}</div>
+                    <div class="text-[10.5px] mt-1 ${hasGps ? 'text-[#2f6f4e] font-semibold' : 'text-[#a8652e]'}">
+                      ${hasGps ? '📍 Canlı GPS konum linki mesaja eklenecek' : 'ℹ️ Konum izni kapalı; mesaj uyarısı hazır gönderilecek'}
+                    </div>
+                  </div>
+                  <div class="space-y-2 mt-4">
+                    ${telNum ? `
+                      <a href="tel:${escapeHtml(telNum)}" class="btn-primary w-full py-3 text-[14px] flex items-center justify-center gap-2 no-underline">📞 Acil Kişiyi Hemen Ara</a>
+                      <div class="grid grid-cols-2 gap-2">
+                        <a href="sms:${escapeHtml(telNum)}?body=${encMsg}" class="py-2.5 rounded-xl bg-[#075985] text-white text-[12.5px] font-bold flex items-center justify-center gap-1 no-underline">💬 SMS Gönder</a>
+                        <a href="https://wa.me/${escapeHtml(waNum)}?text=${encMsg}" target="_blank" rel="noopener noreferrer" class="py-2.5 rounded-xl bg-[#166534] text-white text-[12.5px] font-bold flex items-center justify-center gap-1 no-underline">🟢 WhatsApp</a>
+                      </div>
+                    ` : `
+                      <button id="sos-add-emg-btn" type="button" class="btn-primary w-full py-3 text-[13.5px]">Acil Durum Numarası Ekle / Güncelle</button>
+                    `}
+                    <a href="tel:112" class="btn-danger w-full py-3 text-[14px] flex items-center justify-center gap-2 no-underline">🚨 112 Acil Çağrı Başlat</a>
+                    <button id="copy-sos-msg-btn" type="button" class="btn-soft w-full py-2 text-[12px]">📋 Acil Mesajı Kopyala</button>
+                    <button type="button" data-close-modal="btn" class="btn-soft w-full py-2.5 text-[13px]">Vazgeç</button>
+                  </div>
+                `;
+              })()}
             </div>
           </div>
         `;
@@ -6332,21 +6389,27 @@
         });
       }
 
-      const simNotify = document.getElementById('sim-notify-contact');
-      if (simNotify) {
-        simNotify.addEventListener('click', () => {
-          activeModal = null;
+      const sosAddEmgBtn = document.getElementById('sos-add-emg-btn');
+      if (sosAddEmgBtn) {
+        sosAddEmgBtn.addEventListener('click', () => {
+          activeModal = { type: 'emergencyRequired' };
           renderModal();
-          showToast('Acil durum kişine konum ve buluşma uyarısı iletildi');
         });
       }
 
-      const sim112 = document.getElementById('sim-call-112');
-      if (sim112) {
-        sim112.addEventListener('click', () => {
-          activeModal = null;
-          renderModal();
-          showToast('Prototip: Gerçek uygulamada 112 araması başlatılır');
+      const copySosBtn = document.getElementById('copy-sos-msg-btn');
+      if (copySosBtn) {
+        copySosBtn.addEventListener('click', () => {
+          const item = (activeModal && activeModal.id) ? state.requests.find(r => r.id === activeModal.id) : null;
+          const txt = buildEmergencyAlertText(item);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(() => {
+              playFeedback('success');
+              showToast('Acil durum mesajı ve konum linki kopyalandı!');
+            }).catch(() => showToast('Kopyalama izni verilemedi.'));
+          } else {
+            showToast('Cihaz panoya kopyalamayı desteklemiyor.');
+          }
         });
       }
 
