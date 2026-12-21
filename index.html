@@ -420,135 +420,230 @@
     body.dark-mode input, body.dark-mode textarea, body.dark-mode select { background-color: #1f2a24 !important; color: #e8eee9 !important; border-color: rgba(255,255,255,0.12) !important; }
     body.dark-mode .btn-soft { background-color: #243029 !important; color: #e8eee9 !important; border-color: rgba(255,255,255,0.1) !important; }
 
-    /* === Var mı? Emerald Theme Redesign (v64) === */
+    /* === Var mı? Warm Ivory & Terracotta Minimalist Theme (v65) === */
     :root {
-      --em-deep: #134e3a;
-      --em-main: #1b6b50;
-      --em-light: #258464;
-      --em-mint: #7fd1a4;
-      --em-soft: #e6f4ed;
+      --bg-ivory: #faf8f5;
+      --ink-charcoal: #1e2b24;
+      --terracotta: #d96b43;
+      --terracotta-soft: #fbece6;
+      --terracotta-ink: #b84d27;
+      --sage: #2f6f4e;
+      --sage-soft: #e6f2ec;
+      --sos-red: #cc4438;
+      --sand: #f1ede6;
     }
+    body,
+    .phone-frame,
+    .app-shell,
+    .app-scroll,
+    #app-content {
+      background-color: #faf8f5 !important;
+      color: #1e2b24;
+    }
+    body.dark-mode,
+    body.dark-mode .phone-frame,
+    body.dark-mode .app-shell,
+    body.dark-mode .app-scroll,
+    body.dark-mode #app-content {
+      background-color: #121714 !important;
+    }
+    /* Minimal airy ivory header — zero heavy dark top block */
     .varmi-emerald-header {
-      background: linear-gradient(135deg, #134e3a 0%, #1d7054 55%, #238262 100%);
-      color: #ffffff;
-      margin: -14px -16px 14px -16px;
-      padding: 14px 16px 14px 16px;
-      border-radius: 0 0 24px 24px;
-      box-shadow: 0 10px 26px rgba(19, 78, 58, 0.22);
+      background: #faf8f5 !important;
+      color: #1e2b24 !important;
+      margin: 0 !important;
+      padding: 8px 0 10px 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      border-bottom: 1px solid rgba(30, 43, 36, 0.06);
+    }
+    body.dark-mode .varmi-emerald-header {
+      background: #121714 !important;
+      color: #eef3f0 !important;
+      border-bottom-color: rgba(255, 255, 255, 0.08);
     }
     .varmi-emerald-header h1,
     .varmi-emerald-header h2 {
-      color: #ffffff !important;
+      color: #1e2b24 !important;
+      letter-spacing: -0.03em;
+    }
+    body.dark-mode .varmi-emerald-header h1,
+    body.dark-mode .varmi-emerald-header h2 {
+      color: #eef3f0 !important;
     }
     .varmi-emerald-header .pill-muted,
-    .varmi-emerald-header button:not(.bg-[#2f6f4e]) {
-      background: rgba(255, 255, 255, 0.16) !important;
-      color: #ffffff !important;
-      border: 1px solid rgba(255, 255, 255, 0.22) !important;
-      backdrop-filter: blur(4px);
+    .varmi-emerald-header button {
+      background: #ffffff !important;
+      color: #1e2b24 !important;
+      border: 1px solid rgba(30, 43, 36, 0.12) !important;
+      box-shadow: 0 1px 4px rgba(30, 43, 36, 0.04) !important;
+      backdrop-filter: none !important;
     }
     .varmi-emerald-header svg,
     .varmi-emerald-header i {
-      color: #d1fae5 !important;
+      color: #1e2b24 !important;
     }
+    /* Terracotta primary pill buttons */
     .btn-primary {
-      background: linear-gradient(135deg, #1b6b50 0%, #238262 100%) !important;
-      box-shadow: 0 8px 20px rgba(27, 107, 80, 0.26) !important;
+      background: #d96b43 !important;
+      color: #ffffff !important;
+      border-radius: 9999px !important;
+      box-shadow: 0 8px 20px rgba(217, 107, 67, 0.26) !important;
     }
+    .btn-primary:active {
+      background: #c25b36 !important;
+    }
+    /* Crisp minimalist hairline cards */
     .card {
-      box-shadow: 0 4px 18px rgba(19, 52, 39, 0.06) !important;
-      border: 1px solid rgba(27, 107, 80, 0.08) !important;
+      background: #ffffff;
+      border-radius: 20px !important;
+      border: 1px solid rgba(30, 43, 36, 0.08) !important;
+      box-shadow: 0 2px 10px rgba(30, 43, 36, 0.04) !important;
     }
+    body.dark-mode .card {
+      background: #1a221e !important;
+      border-color: rgba(255, 255, 255, 0.08) !important;
+    }
+    /* Clean white Paylaşım Etkim card with terracotta savings pill */
     .varmi-hero-impact {
-      background: linear-gradient(155deg, #1b6b50 0%, #104935 100%) !important;
-      color: #ffffff !important;
-      border: none !important;
-      box-shadow: 0 12px 28px rgba(16, 73, 53, 0.28) !important;
+      background: #ffffff !important;
+      color: #1e2b24 !important;
+      border: 1px solid rgba(30, 43, 36, 0.09) !important;
+      box-shadow: 0 4px 16px rgba(30, 43, 36, 0.05) !important;
     }
-    .varmi-hero-impact h3,
-    .varmi-hero-impact .text-[#1c2520] {
-      color: #ffffff !important;
+    .varmi-hero-impact h3 {
+      color: #1e2b24 !important;
     }
     .varmi-hero-impact .text-[#66706a],
     .varmi-hero-impact .text-[#525b55] {
-      color: #d1fae5 !important;
-    }
-    .varmi-hero-impact .bg-[#f7f5f0],
-    .varmi-hero-impact .bg-[#f2efe8] {
-      background: rgba(255, 255, 255, 0.14) !important;
-      border: 1px solid rgba(255, 255, 255, 0.18) !important;
-      color: #ffffff !important;
+      color: #6b726e !important;
     }
     .varmi-hero-impact .bg-[#e6f0ea],
     .varmi-hero-impact .bg-[#eaf4ee] {
-      background: rgba(127, 209, 164, 0.24) !important;
-      color: #ecfdf5 !important;
-      border: 1px solid rgba(167, 243, 208, 0.45) !important;
+      background: #fbece6 !important;
+      color: #b84d27 !important;
+      border: 1px solid rgba(217, 107, 67, 0.25) !important;
     }
     .varmi-hero-impact .text-[#2f6f4e] {
-      color: #a7f3d0 !important;
+      color: #b84d27 !important;
     }
-    .varmi-sos-panel {
-      background: linear-gradient(165deg, #1b6b50 0%, #0f4331 100%) !important;
-      color: #ffffff !important;
+    body.dark-mode .varmi-hero-impact {
+      background: #1a221e !important;
+      color: #eef3f0 !important;
     }
-    .varmi-sos-panel h2 {
-      color: #ffffff !important;
+    body.dark-mode .varmi-hero-impact h3 {
+      color: #eef3f0 !important;
     }
-    .varmi-sos-panel .varmi-sos-pill {
-      background: #ffffff !important;
-      color: #134e3a !important;
-      border: none !important;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16) !important;
-    }
-    .varmi-sos-panel .varmi-sos-pill-red {
-      background: #ffffff !important;
-      color: #b42318 !important;
-      border: 2px solid rgba(254, 205, 202, 0.9) !important;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16) !important;
-    }
+    /* Minimalist underlined Profile sub-tabs */
     .varmi-subtab-bar {
-      background: #ffffff;
-      border-bottom: 1px solid rgba(27, 107, 80, 0.12);
-      border-radius: 16px;
-      box-shadow: 0 2px 10px rgba(19, 52, 39, 0.05);
-      overflow: hidden;
+      background: transparent !important;
+      border-bottom: 1.5px solid rgba(30, 43, 36, 0.10) !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
     }
     .varmi-subtab-btn {
       position: relative;
-      color: #66706a;
-      font-weight: 700;
+      color: #7c8580 !important;
+      font-weight: 600;
+      background: transparent !important;
     }
     .varmi-subtab-btn.is-active {
-      color: #1b6b50 !important;
-      background: rgba(230, 244, 237, 0.55);
+      color: #1e2b24 !important;
+      font-weight: 800;
+      background: transparent !important;
     }
     .varmi-subtab-btn.is-active::after {
       content: '';
       position: absolute;
-      left: 18%;
-      right: 18%;
-      bottom: 0;
-      height: 3px;
-      border-radius: 3px 3px 0 0;
-      background: #1b6b50;
+      left: 16%;
+      right: 16%;
+      bottom: -1px;
+      height: 2.5px;
+      border-radius: 3px;
+      background: #1e2b24;
     }
     body.dark-mode .varmi-subtab-bar {
-      background: #1a2420 !important;
-      border-color: rgba(127, 209, 164, 0.18) !important;
-    }
-    body.dark-mode .varmi-subtab-btn {
-      color: #9db0a6;
+      border-bottom-color: rgba(255, 255, 255, 0.12) !important;
     }
     body.dark-mode .varmi-subtab-btn.is-active {
-      color: #7fd1a4 !important;
-      background: rgba(127, 209, 164, 0.12);
+      color: #ffffff !important;
     }
     body.dark-mode .varmi-subtab-btn.is-active::after {
-      background: #7fd1a4;
+      background: #d96b43;
+    }
+    /* Calm ivory Güvenlik Kalkanı (SOS) modal matching mockup exactly */
+    .varmi-sos-panel {
+      background: #faf8f5 !important;
+      color: #1e2b24 !important;
+    }
+    .varmi-sos-panel h2 {
+      color: #c94036 !important;
+    }
+    .varmi-sos-panel .varmi-sos-shield-badge {
+      background: #fae4e2 !important;
+      color: #c94036 !important;
+      border: none !important;
+      box-shadow: none !important;
+    }
+    .varmi-sos-panel .varmi-sos-info {
+      background: #ffffff !important;
+      border: 1px solid rgba(30, 43, 36, 0.09) !important;
+      color: #1e2b24 !important;
+    }
+    .varmi-sos-panel .varmi-sos-info .text-white,
+    .varmi-sos-panel .varmi-sos-info .text-white\/90 {
+      color: #1e2b24 !important;
+    }
+    .varmi-sos-panel .varmi-sos-pill-call {
+      background: #2f6f4e !important;
+      color: #ffffff !important;
+      border: none !important;
+      border-radius: 9999px !important;
+      box-shadow: 0 6px 16px rgba(47, 111, 78, 0.22) !important;
+    }
+    .varmi-sos-panel .varmi-sos-pill-outline {
+      background: #ffffff !important;
+      color: #1e2b24 !important;
+      border: 1.5px solid rgba(30, 43, 36, 0.45) !important;
+      border-radius: 9999px !important;
+      box-shadow: none !important;
+    }
+    .varmi-sos-panel .varmi-sos-pill-red {
+      background: #cc4438 !important;
+      color: #ffffff !important;
+      border: none !important;
+      border-radius: 9999px !important;
+      box-shadow: 0 6px 16px rgba(204, 68, 56, 0.25) !important;
+    }
+    body.dark-mode .varmi-sos-panel {
+      background: #141a17 !important;
+      color: #eef3f0 !important;
+    }
+    /* Floating white bottom pill navigation bar */
+    .nav-bar {
+      position: fixed !important;
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      bottom: 10px !important;
+      width: calc(100% - 24px) !important;
+      max-width: 406px !important;
+      border-radius: 28px !important;
+      background: rgba(255, 255, 255, 0.96) !important;
+      border: 1px solid rgba(30, 43, 36, 0.09) !important;
+      box-shadow: 0 10px 28px rgba(30, 43, 36, 0.10) !important;
+      padding: 6px 10px !important;
+      backdrop-filter: blur(10px);
+    }
+    body.dark-mode .nav-bar {
+      background: rgba(26, 34, 30, 0.96) !important;
+      border-color: rgba(255, 255, 255, 0.10) !important;
     }
     .nav-btn.active {
-      color: #1b6b50 !important;
+      color: #1e2b24 !important;
+      font-weight: 800;
+    }
+    body.dark-mode .nav-btn.active {
+      color: #d96b43 !important;
     }
   </style>
 </head>
@@ -3321,7 +3416,8 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v64)': "✨ What's New (v64)",
+      '✨ Bu Sürümde Ne Yeni? (v65)': "✨ What's New (v65)",
+      'Güvenliğiniz bizim için önceliklidir.': 'Your safety is our priority.',
       '📞 Acil Kişiyi Hemen Ara': '📞 Call Emergency Contact',
       '💬 SMS Gönder': '💬 Send SMS',
       '🚨 112 Acil Çağrı Başlat': '🚨 Call 112 Emergency',
@@ -3411,7 +3507,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v64)', 'Var mı? complete feature guide (v64)'],
+      ['Var mı? güncel özellik rehberi (v65)', 'Var mı? complete feature guide (v65)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -5554,7 +5650,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v64)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v65)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -5563,8 +5659,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v64)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Yeni Zümrüt Tema:</strong> Gradyan yeşil üst başlık, şık beyaz alt sekme çubuğu (<em>Özet | Rafım | Ayarlar</em>), parlayan <em>CO₂ &amp; Tasarruf Etkim</em> kartı ve yepyeni yeşil <em>Güvenlik Kalkanı (SOS)</em> ekranı!</div>
+                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v65)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Sıcak Fildişi &amp; Terracotta Minimalist Tema:</strong> Ferah açık fildişi zemin, yuvarlak mercan <em>+ Eşya Sor</em> butonu, yüzen alt menü çubuğu, altı çizili sade <em>Özet | Rafım | Ayarlar</em> sekmeleri ve yüksek kontrastlı <em>Güvenlik Kalkanı</em>!</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -5762,9 +5858,9 @@
         root.innerHTML = `
           <div class="sheet-backdrop" data-close-modal="backdrop">
             <div class="sheet-panel varmi-sos-panel">
-              <div class="w-10 h-1 bg-white/30 rounded-full mx-auto mb-3"></div>
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
               <div class="text-center">
-                <div class="w-14 h-14 rounded-3xl bg-white/15 border border-white/25 text-[#fca5a5] flex items-center justify-center mx-auto mb-2.5 shadow-lg">
+                <div class="w-14 h-14 rounded-full varmi-sos-shield-badge flex items-center justify-center mx-auto mb-2.5">
                   <i data-lucide="shield-alert" class="w-7 h-7"></i>
                 </div>
                 <h2 class="text-[20px] font-extrabold text-white">Güvenlik Kalkanı</h2>
@@ -5780,24 +5876,25 @@
                 const encMsg = encodeURIComponent(alertMsg);
                 const hasGps = (typeof userLocation !== 'undefined' && userLocation && Number.isFinite(userLocation.lat) && Number.isFinite(userLocation.lng));
                 return `
-                  <div class="rounded-2xl p-3 mt-4 text-[12px] bg-white/15 border border-white/25 text-white">
+                  <div class="rounded-2xl p-3 mt-4 text-[12px] varmi-sos-info">
                     <div class="font-bold text-white">Acil Durum Kişisi:</div>
                     <div class="text-white/90 mt-0.5">${rawEmg ? escapeHtml(rawEmg) : 'Henüz kayıtlı numara yok'}</div>
-                    <div class="text-[10.5px] mt-1 ${hasGps ? 'text-[#a7f3d0] font-semibold' : 'text-[#fde68a]'}">
+                    <div class="text-[10.5px] mt-1 ${hasGps ? 'text-[#2f6f4e] font-semibold' : 'text-[#b84d27]'}">
                       ${hasGps ? '📍 Canlı GPS konum linki mesaja eklenecek' : 'ℹ️ Konum izni kapalı; mesaj uyarısı hazır gönderilecek'}
                     </div>
                   </div>
                   <div class="space-y-2 mt-4">
                     ${telNum ? `
-                      <a href="tel:${escapeHtml(telNum)}" class="varmi-sos-pill w-full py-3 rounded-2xl text-[14px] font-extrabold flex items-center justify-center gap-2 no-underline">📞 Acil Kişiyi Hemen Ara</a>
+                      <a href="tel:${escapeHtml(telNum)}" class="varmi-sos-pill-call w-full py-3.5 text-[14px] font-extrabold flex items-center justify-center gap-2 no-underline">📞 Acil Kişiyi Ara</a>
                       <div class="grid grid-cols-2 gap-2">
-                        <a href="sms:${escapeHtml(telNum)}?body=${encMsg}" class="varmi-sos-pill py-2.5 rounded-2xl text-[12.5px] font-bold flex items-center justify-center gap-1 no-underline">💬 SMS Gönder</a>
-                        <a href="https://wa.me/${escapeHtml(waNum)}?text=${encMsg}" target="_blank" rel="noopener noreferrer" class="varmi-sos-pill py-2.5 rounded-2xl text-[12.5px] font-bold flex items-center justify-center gap-1 no-underline">🟢 WhatsApp</a>
+                        <a href="sms:${escapeHtml(telNum)}?body=${encMsg}" class="varmi-sos-pill-outline py-2.5 text-[12.5px] font-bold flex items-center justify-center gap-1 no-underline">💬 SMS Konum</a>
+                        <a href="https://wa.me/${escapeHtml(waNum)}?text=${encMsg}" target="_blank" rel="noopener noreferrer" class="varmi-sos-pill-outline py-2.5 text-[12.5px] font-bold flex items-center justify-center gap-1 no-underline">🟢 WhatsApp</a>
                       </div>
                     ` : `
-                      <button id="sos-add-emg-btn" type="button" class="varmi-sos-pill w-full py-3 rounded-2xl text-[13.5px] font-extrabold">Acil Durum Numarası Ekle / Güncelle</button>
+                      <button id="sos-add-emg-btn" type="button" class="varmi-sos-pill-call w-full py-3.5 text-[13.5px] font-extrabold">Acil Durum Numarası Ekle / Güncelle</button>
                     `}
-                    <a href="tel:112" class="varmi-sos-pill-red w-full py-3 rounded-2xl text-[14px] font-extrabold flex items-center justify-center gap-2 no-underline">🚨 112 Acil Çağrı Başlat</a>
+                    <a href="tel:112" class="varmi-sos-pill-red w-full py-3.5 text-[14px] font-extrabold flex items-center justify-center gap-2 no-underline">🚨 112 Acil Çağrı</a>
+                    <p class="text-[11px] text-[#66706a] text-center pt-0.5">Güvenliğiniz bizim için önceliklidir.</p>
                     <button id="copy-sos-msg-btn" type="button" class="btn-soft w-full py-2 text-[12px]">📋 Acil Mesajı Kopyala</button>
                     <button type="button" data-close-modal="btn" class="btn-soft w-full py-2.5 text-[13px]">Vazgeç</button>
                   </div>
