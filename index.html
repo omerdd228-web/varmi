@@ -3624,7 +3624,7 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v74)': "✨ What's New (v74)",
+      '✨ Bu Sürümde Ne Yeni? (v75)': "✨ What's New (v75)",
       'Harita ›': 'Map ›',
       'Çantaya sığar': 'Fits in bag',
       'Elde taşınır': 'Carry by hand',
@@ -3740,7 +3740,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v74)', 'Var mı? complete feature guide (v74)'],
+      ['Var mı? güncel özellik rehberi (v75)', 'Var mı? complete feature guide (v75)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -4462,6 +4462,11 @@
           <div class="card overflow-hidden border border-black/10 mt-1">
             <div style="position:relative;height:360px;width:100%;">
               <div id="home-leaflet-map" style="height:360px;width:100%;position:relative;z-index:1;isolation:isolate;"></div>
+              ${state.activeCircle === 'mahalle' && filtered.length === 0 && outsideRadiusCount > 0 && state.radius < 10000 ? `
+                <button type="button" data-map-smart-expand="1" style="position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:520;max-width:calc(100% - 28px);" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#18181b] text-[#f5b800] border border-[#f5b800] shadow-md text-[11.5px] font-extrabold whitespace-nowrap active:scale-95 transition">
+                  <span>Yakında yok · ${outsideRadiusCount} talep için ${formatRadiusLabel(getNextRadiusStep(state.radius))}'ye çıkar ›</span>
+                </button>
+              ` : ''}
               <button id="home-map-recenter-btn" type="button" title="Konumumu Merkeze Al" aria-label="Konumumu Merkeze Al" style="position:absolute;right:12px;bottom:14px;z-index:500;" class="w-10 h-10 rounded-full bg-white text-[#18181b] border-2 border-[#18181b] shadow-md flex items-center justify-center active:scale-95 transition">
                 <i data-lucide="locate-fixed" class="w-4 h-4"></i>
               </button>
@@ -4534,8 +4539,13 @@
             type="text"
             value="${escapeHtml(state.searchQuery)}"
             placeholder="Matkap, şarj, merdiven, çadır..."
-            class="w-full bg-white border border-black/10 rounded-2xl pl-10 pr-12 py-3 text-[14px] focus:outline-none focus:border-[#2f6f4e]"
+            class="w-full bg-white border border-black/10 rounded-2xl pl-10 ${state.searchQuery ? 'pr-20' : 'pr-12'} py-3 text-[14px] focus:outline-none focus:border-[#2f6f4e]"
           />
+          ${state.searchQuery ? `
+            <button id="search-clear-btn" type="button" aria-label="Aramayı temizle" title="Temizle" class="w-7 h-7 rounded-full bg-[#f4f4f5] text-[#18181b] border border-[#18181b]/15 flex items-center justify-center absolute right-12 top-1/2 -translate-y-1/2 active:scale-90 transition">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          ` : ''}
           <button id="voice-search-btn" type="button" class="w-9 h-9 rounded-xl bg-[#e6f0ea] text-[#2f6f4e] flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2" title="Sesli ara" aria-label="Sesli ara">
             <i data-lucide="mic" class="w-4 h-4"></i>
           </button>
@@ -6150,7 +6160,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v74)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v75)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -6159,8 +6169,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v74)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Konumumu Merkeze Al:</strong> Haritanın sağ alt köşesine tek dokunuşla kendi konumuna dönme butonu eklendi.<br/>• <strong>Taşıma / Boyut Etiketi:</strong> <em>+ Eşya Sor → Ek Ayarlar</em> altından <em>Çantaya sığar / Elde taşınır / Araç gerekir</em> seçebilirsin.<br/>• <strong>Hızlı Harita Özeti Çipi:</strong> Liste görünümünde üstte <em>Çevrende X açık talep · Harita ›</em> çipi görünür; dokununca haritaya geçer.</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v75)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Harita İçi Akıllı Genişlet Çipi:</strong> Seçili yarıçapta talep yok ama daha uzak çevrede açık talep varsa haritanın üstünde tek dokunuşluk genişletme çipi belirir.<br/>• <strong>Aramada Tek Dokunuşla Temizle (×):</strong> Arama kutusuna yazı yazdığında yanında beliren <em>×</em> butonuyla aramayı anında temizleyip yeni arama yapabilirsin.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -9560,6 +9570,26 @@
       }
     });
     document.addEventListener('click', (e) => {
+      const smartExpBtn = e.target && e.target.closest ? e.target.closest('[data-map-smart-expand]') : null;
+      if (smartExpBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        state.radius = getNextRadiusStep(state.radius);
+        saveState();
+        render();
+        showToast('Çevre yarıçapı ' + formatRadiusLabel(state.radius) + ' olarak genişletildi');
+        return;
+      }
+      const clrSearchBtn = e.target && e.target.closest ? e.target.closest('#search-clear-btn') : null;
+      if (clrSearchBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        state.searchQuery = '';
+        render();
+        const ni = document.getElementById('search-input');
+        if (ni) ni.focus();
+        return;
+      }
       const recenterBtn = e.target && e.target.closest ? e.target.closest('#home-map-recenter-btn') : null;
       if (recenterBtn) {
         e.preventDefault();
