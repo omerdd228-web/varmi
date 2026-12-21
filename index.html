@@ -660,6 +660,66 @@
     .varmi-poll-fill {
       background: #f5b800 !important;
     }
+
+    /* === Var mı? v68 Fixes: Modal Bottom Gap, Floating Nav Bleed & Locked CTA Contrast === */
+    body.modal-open {
+      overflow: hidden !important;
+      touch-action: none;
+    }
+    body.modal-open .nav-bar {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+      transform: translateX(-50%) translateY(24px) !important;
+      transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s ease;
+    }
+    .sheet-backdrop {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+      z-index: 2500 !important;
+      overflow: hidden !important;
+      background: rgba(18, 25, 21, 0.52) !important;
+      backdrop-filter: blur(2px);
+      display: flex !important;
+      align-items: flex-end !important;
+      justify-content: center !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+    .sheet-panel {
+      width: 100% !important;
+      max-width: 430px !important;
+      max-height: 92dvh !important;
+      overflow-y: auto !important;
+      -webkit-overflow-scrolling: touch !important;
+      overscroll-behavior: contain !important;
+      background: #f8f8f6 !important;
+      border-radius: 26px 26px 0 0 !important;
+      padding: 12px 18px calc(36px + env(safe-area-inset-bottom)) !important;
+      margin-bottom: 0 !important;
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.22) !important;
+      position: relative !important;
+      bottom: 0 !important;
+    }
+    body.dark-mode .sheet-panel {
+      background: #16181c !important;
+      color: #f4f4f5 !important;
+    }
+    .btn-primary:disabled {
+      opacity: 1 !important;
+      background: #e4e4e7 !important;
+      color: #52525b !important;
+      border: 1.5px solid #a1a1aa !important;
+      box-shadow: none !important;
+      cursor: not-allowed !important;
+    }
+    body.dark-mode .btn-primary:disabled {
+      background: #27272a !important;
+      color: #a1a1aa !important;
+      border-color: rgba(255, 255, 255, 0.16) !important;
+    }
   </style>
 </head>
 <body>
@@ -3433,7 +3493,9 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v67)': "✨ What's New (v67)",
+      '✨ Bu Sürümde Ne Yeni? (v68)': "✨ What's New (v68)",
+      "5 km'ye genişlet (Tümünü Gör)": "Expand to 5 km (Show All)",
+      "500 m'ye genişlet": "Expand to 500 m",
       'Güvenliğiniz bizim için önceliklidir.': 'Your safety is our priority.',
       '📞 Acil Kişiyi Hemen Ara': '📞 Call Emergency Contact',
       '💬 SMS Gönder': '💬 Send SMS',
@@ -3524,7 +3586,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v67)', 'Var mı? complete feature guide (v67)'],
+      ['Var mı? güncel özellik rehberi (v68)', 'Var mı? complete feature guide (v68)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -3865,23 +3927,32 @@
       `;
     }
 
+    function formatRadiusLabel(r) {
+      return Number(r) >= 1000 ? (Number(r) / 1000) + ' km' : Number(r) + ' m';
+    }
     function renderHome() {
       const notifs = getRelevantNotifications();
       const unreadCount = notifs.filter(n => !state.seenNotifIds.includes(n.id)).length;
       const circleObj = CIRCLES.find(c => c.id === state.activeCircle) || CIRCLES[0];
 
       const myActiveCode = state.activeCircle !== 'mahalle' ? getMyGroupCode(state.activeCircle) : null;
-      const filtered = state.requests.filter(r => {
+      const baseFiltered = state.requests.filter(r => {
         if (r.status === 'done' || isBlocked(r.owner)) return false;
         if (r.circle !== state.activeCircle) return false;
         if (myActiveCode && r.groupCode && r.groupCode !== myActiveCode && !r.isMine) return false;
         if (state.onlyTrusted && !r.isMine && Number(r.ownerScore || 0) <= 0) return false;
         if (state.onlyUrgent && !r.urgent) return false;
         if (state.onlyWithPhoto && !r.photoUrl) return false;
-        if (!r.isMine && state.activeCircle === 'mahalle' && getRequestDistanceMeters(r) > state.radius) return false;
         if (state.selectedCategory !== 'Tümü' && r.category !== state.selectedCategory) return false;
         return true;
       });
+      const filtered = baseFiltered.filter(r => {
+        if (!r.isMine && state.activeCircle === 'mahalle' && getRequestDistanceMeters(r) > state.radius) return false;
+        return true;
+      });
+      const outsideRadiusCount = state.activeCircle === 'mahalle'
+        ? baseFiltered.filter(r => !r.isMine && getRequestDistanceMeters(r) > state.radius).length
+        : 0;
       if (state.sortBy === 'nearest') {
         filtered.sort((a, b) => getRequestDistanceMeters(a) - getRequestDistanceMeters(b));
       }
@@ -3893,7 +3964,7 @@
             ${state.activeCircle === 'mahalle' ? `
               <button id="radius-cycle-btn" type="button" class="pill-muted inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[12px] font-semibold active:scale-95 transition whitespace-nowrap">
                 <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
-                <span>${state.radius} m</span>
+                <span>${formatRadiusLabel(state.radius)}</span>
               </button>
             ` : `
               <button id="copy-invite-btn" type="button" class="pill-muted inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold active:scale-95 transition whitespace-nowrap" title="Davet kodunu kopyala">
@@ -4042,8 +4113,8 @@
                     <i data-lucide="radar" class="w-5 h-5"></i>
                   </div>
                   <p class="text-[14px] font-semibold text-[#1c2520]">Bu çevrede açık talep yok</p>
-                  <p class="text-[12.5px] text-[#66706a] mt-1">Filtreyi değiştir veya ilk eşya sorusunu sen aç.</p>
-                  ${state.activeCircle === 'mahalle' ? `<button id="expand-radius-btn" type="button" class="btn-soft mt-3.5 px-4 py-2 text-[12.5px]">500 m'ye genişlet</button>` : ''}
+                  <p class="text-[12.5px] text-[#66706a] mt-1">${outsideRadiusCount > 0 ? `${formatRadiusLabel(state.radius)} içinde talep yok, ancak daha geniş çevrede <strong>${outsideRadiusCount} açık talep</strong> var.` : 'Filtreyi değiştir veya ilk eşya sorusunu sen aç.'}</p>
+                  ${state.activeCircle === 'mahalle' && state.radius < 5000 ? `<button id="expand-radius-btn" type="button" class="btn-soft mt-3.5 px-4 py-2 text-[12.5px]">${state.radius < 500 ? "500 m'ye genişlet" : "5 km'ye genişlet (Tümünü Gör)"}</button>` : ''}
                 </div>
               `
             }
@@ -5174,6 +5245,7 @@
     function renderModal() {
       const root = document.getElementById('modal-root');
       destroyMaps();
+      document.body.classList.toggle('modal-open', Boolean(activeModal));
       if (!activeModal) {
         root.innerHTML = '';
         return;
@@ -5181,7 +5253,7 @@
 
       if (activeModal.type === 'detail') {
         const item = state.requests.find(r => r.id === activeModal.id);
-        if (!item) { activeModal = null; root.innerHTML = ''; return; }
+        if (!item) { activeModal = null; document.body.classList.remove('modal-open'); root.innerHTML = ''; return; }
         const nightLocked = isNightRestrictionNow() && item.circle === 'mahalle' && item.status === 'open' && !item.isMine;
         const tierLocked = Boolean(item.highValue && !getTrustLevel().canHighValue && item.status === 'open' && !item.isMine);
         const canAccept = item.status === 'open' && !item.isMine && !nightLocked && !tierLocked;
@@ -5337,7 +5409,7 @@
         `;
       } else if (activeModal.type === 'offer') {
         const item = state.requests.find(r => r.id === activeModal.id);
-        if (!item) { activeModal = null; root.innerHTML = ''; return; }
+        if (!item) { activeModal = null; document.body.classList.remove('modal-open'); root.innerHTML = ''; return; }
         root.innerHTML = `
           <div class="sheet-backdrop" data-close-modal="backdrop">
             <div class="sheet-panel">
@@ -5653,7 +5725,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v67)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v68)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -5662,8 +5734,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v67)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Güneş Sarısı &amp; Kömür Tema (#4):</strong> Net siyah kenarlı modern kartlar, dikkat çekici güneş sarısı <em>+ Eşya Sor</em> ve anket çubukları, siyah-sarı aktif alt menü vurgusu ve yüksek kontrastlı <em>Güvenlik Kalkanı</em>!</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v68)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Alt Menü &amp; Pencere Düzeltmesi:</strong> Açık pencerelerde (Talep Detayı, Bende Var vb.) alt menünün sızması ve altta boşluk kalması tamamen giderildi.<br/>• <strong>5 km Mesafe Seçeneği:</strong> Ana sayfa yarıçapı artık <em>200 m → 300 m → 500 m → 5 km</em> olarak genişliyor; daha uzak çevrede açık talep varsa doğrudan sayısı gösteriliyor.<br/>• <strong>Net Gece Kilidi:</strong> Gece kısıtlamasında kilitli <em>+ Eşya Sor</em> butonu artık soluk değil, yüksek kontrastlı ve okunaklı.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -5908,7 +5980,7 @@
         `;
       } else if (activeModal.type === 'report') {
         const item = state.requests.find(r => r.id === activeModal.id);
-        if (!item) { activeModal = null; root.innerHTML = ''; return; }
+        if (!item) { activeModal = null; document.body.classList.remove('modal-open'); root.innerHTML = ''; return; }
         const chosen = activeModal.reason || REPORT_REASONS[0];
 
         root.innerHTML = `
@@ -5931,7 +6003,7 @@
         `;
       } else if (activeModal.type === 'handoffPin') {
         const item = state.requests.find(r => r.id === activeModal.id);
-        if (!item) { activeModal = null; root.innerHTML = ''; return; }
+        if (!item) { activeModal = null; document.body.classList.remove('modal-open'); root.innerHTML = ''; return; }
         root.innerHTML = `
           <div class="sheet-backdrop" data-close-modal="backdrop">
             <div class="sheet-panel">
@@ -5958,7 +6030,7 @@
         `;
       } else if (activeModal.type === 'thanks') {
         const item = state.requests.find(r => r.id === activeModal.id);
-        if (!item) { activeModal = null; root.innerHTML = ''; return; }
+        if (!item) { activeModal = null; document.body.classList.remove('modal-open'); root.innerHTML = ''; return; }
         const chosenStars = activeModal.stars || 5;
         const starTags = TAGS_BY_STAR[chosenStars] || TAGS_BY_STAR[5];
         const chosenBadge = starTags.includes(activeModal.badge) ? activeModal.badge : starTags[0];
@@ -6984,12 +7056,13 @@
       const radiusBtn = document.getElementById('radius-cycle-btn');
       if (radiusBtn) {
         radiusBtn.addEventListener('click', () => {
-          const steps = [200, 300, 500];
-          const next = steps[(steps.indexOf(state.radius) + 1) % steps.length];
+          const steps = [200, 300, 500, 5000];
+          const idx = steps.indexOf(Number(state.radius));
+          const next = steps[(idx + 1) % steps.length];
           state.radius = next;
           saveState();
           render();
-          showToast('Çevre yarıçapı ' + next + ' m olarak güncellendi');
+          showToast('Çevre yarıçapı ' + formatRadiusLabel(next) + ' olarak güncellendi');
         });
       }
 
@@ -7061,9 +7134,10 @@
       const expandBtn = document.getElementById('expand-radius-btn');
       if (expandBtn) {
         expandBtn.addEventListener('click', () => {
-          state.radius = 500;
+          state.radius = state.radius < 500 ? 500 : 5000;
           saveState();
           render();
+          showToast('Çevre yarıçapı ' + formatRadiusLabel(state.radius) + ' olarak genişletildi');
         });
       }
 
