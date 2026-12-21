@@ -708,17 +708,18 @@
       color: #f4f4f5 !important;
     }
     .btn-primary:disabled {
-      opacity: 1 !important;
-      background: #e4e4e7 !important;
-      color: #52525b !important;
-      border: 1.5px solid #a1a1aa !important;
-      box-shadow: none !important;
+      opacity: 0.48 !important;
+      background: #f5b800 !important;
+      color: #18181b !important;
+      border: 1.5px solid #18181b !important;
+      box-shadow: 0 3px 0 rgba(24, 24, 27, 0.45) !important;
       cursor: not-allowed !important;
     }
     body.dark-mode .btn-primary:disabled {
-      background: #27272a !important;
-      color: #a1a1aa !important;
-      border-color: rgba(255, 255, 255, 0.16) !important;
+      opacity: 0.48 !important;
+      background: #f5b800 !important;
+      color: #18181b !important;
+      border-color: rgba(255, 255, 255, 0.25) !important;
     }
   </style>
 </head>
@@ -1638,7 +1639,17 @@
     let pendingMeetingHintPhoto = null;
     let createCatUserPicked = false;
 
-    function compressImageFile(file, maxW = 720, quality = 0.72) {
+    function formatPhotoStamp(prefix) {
+      if (prefix !== 'offer' && prefix !== 'return') return '';
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const d = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()}`;
+      const t = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      const label = prefix === 'offer' ? 'TESLİM' : 'İADE';
+      return `${label} · ${d} ${t}`;
+    }
+
+    function compressImageFile(file, maxW = 720, quality = 0.72, stampText = '') {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(new Error('Dosya okunamadı'));
@@ -1652,7 +1663,44 @@
             const canvas = document.createElement('canvas');
             canvas.width = w;
             canvas.height = h;
-            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            if (stampText) {
+              const fs = Math.max(11, Math.round(w * 0.026));
+              ctx.font = `700 ${fs}px system-ui, -apple-system, sans-serif`;
+              const textW = ctx.measureText(stampText).width;
+              const padX = Math.round(fs * 0.65);
+              const padY = Math.round(fs * 0.42);
+              const dotR = Math.max(3, Math.round(fs * 0.22));
+              const dotGap = Math.round(fs * 0.42);
+              const pillW = textW + padX * 2 + dotR * 2 + dotGap;
+              const pillH = fs + padY * 2;
+              const margin = Math.max(8, Math.round(w * 0.02));
+              const x = Math.max(margin, w - pillW - margin);
+              const y = Math.max(margin, h - pillH - margin);
+              const r = Math.min(pillH / 2, 10);
+              ctx.save();
+              ctx.beginPath();
+              ctx.moveTo(x + r, y);
+              ctx.arcTo(x + pillW, y, x + pillW, y + pillH, r);
+              ctx.arcTo(x + pillW, y + pillH, x, y + pillH, r);
+              ctx.arcTo(x, y + pillH, x, y, r);
+              ctx.arcTo(x, y, x + pillW, y, r);
+              ctx.closePath();
+              ctx.fillStyle = 'rgba(24, 24, 27, 0.78)';
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(245, 184, 0, 0.85)';
+              ctx.lineWidth = Math.max(1, Math.round(fs * 0.09));
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(x + padX + dotR, y + pillH / 2, dotR, 0, Math.PI * 2);
+              ctx.fillStyle = '#f5b800';
+              ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(stampText, x + padX + dotR * 2 + dotGap, y + pillH / 2 + 0.5);
+              ctx.restore();
+            }
             resolve(canvas.toDataURL('image/jpeg', quality));
           };
           img.src = reader.result;
@@ -1662,7 +1710,8 @@
     }
 
     async function uploadItemPhoto(file, prefix = 'item') {
-      const dataUrl = await compressImageFile(file);
+      const stampText = formatPhotoStamp(prefix);
+      const dataUrl = await compressImageFile(file, 720, 0.72, stampText);
       if (sbClient && currentUser) {
         try {
           const blob = await (await fetch(dataUrl)).blob();
@@ -3493,7 +3542,13 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v68)': "✨ What's New (v68)",
+      '✨ Bu Sürümde Ne Yeni? (v69)': "✨ What's New (v69)",
+      'Komşu Güven Kartı': 'Neighbor Trust Card',
+      'Güven Kartı ›': 'Trust Card ›',
+      'Ortalama Puan': 'Average Rating',
+      'Tamamlanan': 'Completed',
+      'Zamanında İade': 'On-Time Return',
+      'Son Paylaşım & Talep Kayıtları': 'Recent Sharing & Request Logs',
       "5 km'ye genişlet (Tümünü Gör)": "Expand to 5 km (Show All)",
       "500 m'ye genişlet": "Expand to 500 m",
       'Güvenliğiniz bizim için önceliklidir.': 'Your safety is our priority.',
@@ -3586,7 +3641,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v68)', 'Var mı? complete feature guide (v68)'],
+      ['Var mı? güncel özellik rehberi (v69)', 'Var mı? complete feature guide (v69)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -3893,6 +3948,10 @@
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <h3 class="text-[16px] font-bold tracking-tight text-[#1c2520] leading-snug">${escapeHtml(item.title)}</h3>
+                <button type="button" data-open-trust-card="${escapeHtml(item.owner)}" title="Komşu Güven Kartı" class="inline-flex items-center gap-0.5 text-[10.5px] font-bold px-1.5 py-0.5 rounded-full bg-[#f4f4f5] text-[#18181b] border border-[#18181b]/15 hover:bg-[#fff6d6] transition active:scale-95">
+                  <i data-lucide="star" class="w-2.5 h-2.5 text-[#d99b26] fill-current"></i>
+                  <span>${Number(item.ownerScore || 0).toFixed(1)}</span>
+                </button>
                 ${item.verified ? `<span title="Kimlik doğrulanmış" class="inline-flex items-center text-[#2f6f4e]"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i></span>` : ''}
                 ${item.highValue ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f6ede4] text-[#a8652e]">Değerli Eşya</span>` : ''}${item.isMine ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Senin</span>` : ''}${renderScheduledBadge(item.note)}${renderContactlessBadge(item.note)}${renderConsumableBadge(item.note)}${renderBuildingLockBadge(item.note)}${renderNoisyBadge(item.title)}${item.status === 'open' ? `<span class="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#2f6f4e]">Depozito Yok · Ücretsiz</span>` : ''}
                 <button type="button" data-toggle-fav-title="${escapeHtml(item.title)}" data-toggle-fav-cat="${escapeHtml(item.category)}" class="ml-auto w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${isFavoriteTitle(item.title) ? 'bg-[#fef3f2] text-[#c25b3f]' : 'bg-[#f7f5f0] text-[#7c8580]'}" title="Favorilere ekle/çıkar" aria-label="Favori">
@@ -5242,6 +5301,29 @@
         ` : ''}
       `;
     }
+    function getNeighborTrustStats(neighborName) {
+      const name = String(neighborName || '').trim();
+      const all = (state.requests || []).filter(r => r && (r.owner === name || r.offerBy === name));
+      const owned = all.filter(r => r.owner === name);
+      const done = all.filter(r => r.status === 'done');
+      const active = all.filter(r => r.status === 'open' || r.status === 'matched' || r.status === 'borrowed');
+      const scores = owned.map(r => Number(r.ownerScore || 0)).filter(s => s > 0);
+      const avgScore = scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+      const verified = owned.some(r => r.verified);
+      const reportedCount = all.filter(r => r.reported || r.status === 'disputed').length;
+      const onTimeRate = done.length ? Math.max(0, Math.round(((done.length - Math.min(reportedCount, done.length)) / done.length) * 100)) : (scores.length && avgScore >= 4 ? 100 : null);
+      const recentItems = all.slice(0, 4).map(r => ({
+        title: r.title || 'Eşya',
+        timeAgo: r.timeAgo || '',
+        status: r.status || 'open',
+        role: r.owner === name ? 'Talep' : 'Paylaştı'
+      }));
+      const tierLabel = verified
+        ? (avgScore >= 4.7 && done.length >= 2 ? 'Süper Komşu · Sv.3' : 'Doğrulanmış · Sv.2+')
+        : 'Temel Üye · Sv.1';
+      return { name, verified, avgScore, doneCount: done.length, activeCount: active.length, totalCount: all.length, onTimeRate, reportedCount, recentItems, tierLabel };
+    }
+
     function renderModal() {
       const root = document.getElementById('modal-root');
       destroyMaps();
@@ -5307,17 +5389,18 @@
                       ${escapeHtml(item.owner.slice(0, 2).toUpperCase())}
                     </div>
                     <div>
-                      <div class="text-[14px] font-bold flex items-center gap-1">
+                      <button type="button" data-open-trust-card="${escapeHtml(item.owner)}" class="text-[14px] font-bold flex items-center gap-1 text-left hover:underline active:scale-[0.98] transition">
                         <span>${escapeHtml(item.owner)}</span>
                         ${item.verified ? `<i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#2f6f4e]"></i>` : ''}
-                      </div>
+                        <span class="ml-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-[#fff6d6] text-[#18181b] border border-[#18181b]/20">Güven Kartı ›</span>
+                      </button>
                       <div class="text-[11px] text-[#66706a]">Kimlik & telefon doğrulanmış · ${escapeHtml(item.timeAgo)}</div>
                     </div>
                   </div>
-                  <div class="inline-flex items-center gap-1 text-[13.5px] font-bold text-[#1c2520]">
+                  <button type="button" data-open-trust-card="${escapeHtml(item.owner)}" class="inline-flex items-center gap-1 text-[13.5px] font-bold text-[#1c2520] px-2 py-1 rounded-xl hover:bg-[#fff6d6] transition">
                     <span>${item.ownerScore.toFixed(1)}</span>
                     <i data-lucide="star" class="w-3.5 h-3.5 text-[#d99b26] fill-current"></i>
-                  </div>
+                  </button>
                 </div>
 
                 <div class="mt-3 pt-3 border-t border-black/5">
@@ -5725,7 +5808,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v68)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v69)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -5734,8 +5817,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v68)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Alt Menü &amp; Pencere Düzeltmesi:</strong> Açık pencerelerde (Talep Detayı, Bende Var vb.) alt menünün sızması ve altta boşluk kalması tamamen giderildi.<br/>• <strong>5 km Mesafe Seçeneği:</strong> Ana sayfa yarıçapı artık <em>200 m → 300 m → 500 m → 5 km</em> olarak genişliyor; daha uzak çevrede açık talep varsa doğrudan sayısı gösteriliyor.<br/>• <strong>Net Gece Kilidi:</strong> Gece kısıtlamasında kilitli <em>+ Eşya Sor</em> butonu artık soluk değil, yüksek kontrastlı ve okunaklı.</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v69)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Fotoğraf Zaman Damgası:</strong> Teslim ve iade fotoğraflarının köşesine otomatik <em>TESLİM / İADE · tarih saat</em> damgası eklenir.<br/>• <strong>Komşu Güven Kartı:</strong> Karttaki puan rozetine veya talep detayındaki komşu adına dokunarak ortalama puanı, tamamlanan işlemleri, zamanında iade oranını ve son kayıtları tek bakışta gör.<br/>• <strong>Kilitli Sarı Buton:</strong> Gece kısıtlamasında <em>+ Eşya Sor</em> butonu tekrar sevilen soluk güneş sarısı görünümüne döndü.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -6383,6 +6466,73 @@
                 <p><strong>Kontrol sende:</strong> Profil ekranından verilerini JSON olarak indirebilir veya hesabını ve tüm kayıtlarını tek dokunuşla kalıcı silebilirsin.</p>
               </div>
               <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[14px] mt-4">Anladım</button>
+            </div>
+          </div>
+        `;
+            } else if (activeModal.type === 'trustCard') {
+        const st = getNeighborTrustStats(activeModal.name);
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-[18px] font-extrabold text-[#18181b]">Komşu Güven Kartı</h2>
+                <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#f4f4f5] border border-[#18181b]/15 flex items-center justify-center">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="card p-4 mb-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-12 h-12 rounded-2xl bg-[#fff6d6] border border-[#18181b] text-[#18181b] font-extrabold text-[16px] flex items-center justify-center flex-shrink-0">
+                    ${escapeHtml((st.name || 'K').slice(0, 2).toUpperCase())}
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-[16px] font-extrabold text-[#18181b] truncate">${escapeHtml(st.name || 'Komşu')}</span>
+                      ${st.verified ? `<i data-lucide="shield-check" class="w-4 h-4 text-[#2f6f4e] flex-shrink-0"></i>` : ''}
+                    </div>
+                    <div class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-[#f4f4f5] text-[11px] font-bold text-[#18181b] border border-[#18181b]/15">
+                      ${escapeHtml(st.tierLabel)}
+                    </div>
+                  </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2 mt-4">
+                  <div class="rounded-2xl bg-[#f8f8f6] border border-[#18181b]/15 p-2.5 text-center">
+                    <div class="text-[16px] font-extrabold text-[#18181b] flex items-center justify-center gap-0.5">
+                      ${st.avgScore > 0 ? st.avgScore.toFixed(1) : '—'}
+                      <i data-lucide="star" class="w-3.5 h-3.5 text-[#f5b800] fill-current"></i>
+                    </div>
+                    <div class="text-[10.5px] font-semibold text-[#52525b] mt-0.5">Ortalama Puan</div>
+                  </div>
+                  <div class="rounded-2xl bg-[#f8f8f6] border border-[#18181b]/15 p-2.5 text-center">
+                    <div class="text-[16px] font-extrabold text-[#18181b]">${st.doneCount}</div>
+                    <div class="text-[10.5px] font-semibold text-[#52525b] mt-0.5">Tamamlanan</div>
+                  </div>
+                  <div class="rounded-2xl bg-[#f8f8f6] border border-[#18181b]/15 p-2.5 text-center">
+                    <div class="text-[16px] font-extrabold text-[#18181b]">${st.onTimeRate !== null ? '%' + st.onTimeRate : 'Yeni'}</div>
+                    <div class="text-[10.5px] font-semibold text-[#52525b] mt-0.5">Zamanında İade</div>
+                  </div>
+                </div>
+              </div>
+              <div class="card p-3.5 mb-3">
+                <div class="text-[12px] font-extrabold text-[#18181b] mb-2">Son Paylaşım & Talep Kayıtları</div>
+                ${st.recentItems.length ? st.recentItems.map(it => `
+                  <div class="flex items-center justify-between gap-2 py-1.5 border-b border-black/5 last:border-b-0 text-[12.5px]">
+                    <div class="min-w-0">
+                      <span class="font-bold text-[#18181b] truncate">${escapeHtml(it.title)}</span>
+                      <span class="text-[11px] text-[#71717a]"> · ${escapeHtml(it.role)}</span>
+                    </div>
+                    <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full ${it.status === 'done' ? 'bg-[#e6f0ea] text-[#2f6f4e]' : 'bg-[#fff6d6] text-[#18181b]'} flex-shrink-0">
+                      ${it.status === 'done' ? 'Tamamlandı' : 'Aktif'}
+                    </span>
+                  </div>
+                `).join('') : `<div class="text-[12px] text-[#71717a]">Henüz geçmiş kayıt bulunmuyor.</div>`}
+              </div>
+              <div class="rounded-2xl bg-[#e6f0ea] text-[#1f4d35] p-3 text-[11.5px] leading-snug mb-3 flex items-start gap-2">
+                <i data-lucide="shield" class="w-4 h-4 flex-shrink-0 mt-0.5"></i>
+                <span>İlk buluşmaları daima aydınlık ve kamusal noktada yap, teslim ve iade anında zaman damgalı fotoğraf çek.</span>
+              </div>
+              <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[14px]">Kapat</button>
             </div>
           </div>
         `;
@@ -9035,6 +9185,16 @@
         }
       }
     });
+    document.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-open-trust-card]') : null;
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const name = btn.getAttribute('data-open-trust-card');
+      if (!name) return;
+      activeModal = { type: 'trustCard', name };
+      renderModal();
+    }, true);
   </script>
 </body>
 </html>
