@@ -2346,6 +2346,29 @@
       } catch (e) {}
     }
 
+    function getSameNeighborBannerHtml(activeList) {
+      const counts = {};
+      (Array.isArray(activeList) ? activeList : []).forEach(r => {
+        const who = (r.offerBy || r.owner || '').trim();
+        if (!who) return;
+        counts[who] = (counts[who] || 0) + 1;
+      });
+      const multi = Object.entries(counts).filter(([, c]) => c >= 2);
+      if (!multi.length) return '';
+      return multi.map(([name, cnt]) => `
+        <div class="rounded-2xl px-3.5 py-2.5 mb-2.5 bg-[#e6f0ea] text-[#1d392d] text-[11.5px] font-bold flex items-center gap-2">
+          <i data-lucide="users" class="w-4 h-4 text-[#2f6f4e] flex-shrink-0"></i>
+          <span>${escapeHtml(name)} ile ${cnt} aktif işlemin var · tek buluşmada teslim edebilirsin</span>
+        </div>
+      `).join('');
+    }
+
+    function renderGuideLinkBadge(rawNote) {
+      const m = String(rawNote || '').match(/\[Kılavuz:\s*(https?:\/\/[^\]\s]+)\]/i);
+      if (!m) return '';
+      return `<a href="${escapeHtml(m[1])}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#e0f2fe] text-[#075985] text-[10.5px] font-bold underline">▶ Kullanım Linki</a>`;
+    }
+
     function isNoisyItem(title) {
       return /matkap|taşlama|testere|süpürge|çekiç|darbeli|blender|mikser|kırıcı/.test(String(title || '').toLowerCase());
     }
@@ -3028,7 +3051,13 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v55)': "✨ What's New (v55)",
+      '✨ Bu Sürümde Ne Yeni? (v56)': "✨ What's New (v56)",
+      '▶ Kullanım Linki': '▶ Guide Link',
+      'Kullanım Kılavuzu / Video Linki (İsteğe bağlı)': 'User Guide / Video Link (Optional)',
+      'Sağdaki banktayım': 'By the right bench',
+      'Giriş kapısının önündeyim': 'At the front entrance',
+      'Siyah çantalıyım': 'Carrying a black bag',
+      'Elimde poşet var': 'Holding a bag',
       '🔇 Gündüz kullanımı önerilir': '🔇 Daytime use recommended',
       'Yarına Ertele İste (Saat Seç)': 'Request Defer to Tomorrow (Pick Time)',
       'Yarına Erteleme İste': 'Defer Return to Tomorrow',
@@ -3065,7 +3094,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v55)', 'Var mı? complete feature guide (v55)'],
+      ['Var mı? güncel özellik rehberi (v56)', 'Var mı? complete feature guide (v56)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -3134,6 +3163,8 @@
       ['⏱ Zamanında iade:', '⏱ On-time return:'],
       ['İade etmek istediğin saati seç.', 'Choose the return time that works for you.'],
       ['Erteleme isteği karşı tarafa gönderildi!', 'Defer request sent to the neighbor!'],
+      ['aktif işlemin var · tek buluşmada teslim edebilirsin', 'active exchanges · combine in one meetup'],
+      ['https://youtube.com/... veya kılavuz linki', 'https://youtube.com/... or guide link'],
       [' dk önce', 'm ago'],
       [' sa önce', 'h ago'],
       ['Az önce', 'Just now'],
@@ -3770,6 +3801,7 @@
           </button>
         </header>
 
+        ${getSameNeighborBannerHtml(active)}
         <div class="space-y-3">
           ${active.length > 0
             ? active.map(item => {
@@ -3791,7 +3823,7 @@
                         <span class="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-black/65 text-white text-[10.5px] font-semibold">Büyütmek için dokun</span>
                       </button>
                     ` : ''}
-                    ${item.offerNote ? (() => { const m = parseOfferNoteMeta(item.offerNote); return `<div class="bg-[#f7f5f0] rounded-xl px-3 py-2 text-[12px] text-[#1c2520] flex flex-wrap items-center gap-1.5">${renderOfferConditionBadge(item.offerNote)}${m.note ? `<span><strong>Not:</strong> ${escapeHtml(m.note)}</span>` : ''}</div>`; })() : ''}
+                    ${item.offerNote ? (() => { const m = parseOfferNoteMeta(item.offerNote); return `<div class="bg-[#f7f5f0] rounded-xl px-3 py-2 text-[12px] text-[#1c2520] flex flex-wrap items-center gap-1.5">${renderOfferConditionBadge(item.offerNote)}${renderGuideLinkBadge(item.offerNote)}${m.note ? `<span><strong>Not:</strong> ${escapeHtml(m.note.replace(/\[Kılavuz:[^\]]+\]/gi, '').trim())}</span>` : ''}</div>`; })() : ''}
                     ${item.isMine ? `
                       <div class="grid grid-cols-2 gap-2 pt-1">
                         <button type="button" data-reject-offer="${escapeHtml(item.id)}" class="btn-soft py-2.5 text-[12.5px] text-[#b42318]">Uygun Değil</button>
@@ -3960,6 +3992,13 @@
                     ${['Kaçta uygunsun?', 'Aşağı iniyorum', "5 dk'ya oradayım", 'Teslim aldım, teşekkürler'].map(msg => `
                       <button type="button" data-quick-msg="${escapeHtml(msg)}" data-msg-id="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-[#ece8df] text-[#1c2520] text-[11.5px] font-semibold flex-shrink-0">
                         ${escapeHtml(msg)}
+                      </button>
+                    `).join('')}
+                  </div>
+                  <div class="chip-scroll">
+                    ${['Sağdaki banktayım', 'Giriş kapısının önündeyim', 'Siyah çantalıyım', 'Elimde poşet var'].map(msg => `
+                      <button type="button" data-quick-msg="${escapeHtml(msg)}" data-msg-id="${escapeHtml(item.id)}" class="px-2 py-0.5 rounded-lg bg-[#e6f0ea] text-[#2f6f4e] text-[10.5px] font-semibold flex-shrink-0">
+                        👋 ${escapeHtml(msg)}
                       </button>
                     `).join('')}
                   </div>
@@ -4745,7 +4784,7 @@
                       <span class="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-black/65 text-white text-[10.5px] font-semibold">Büyütmek için dokun</span>
                     </button>
                   ` : ''}
-                  ${item.offerNote ? (() => { const m = parseOfferNoteMeta(item.offerNote); return `<div class="text-[12px] text-[#525b55] flex flex-wrap items-center gap-1.5">${renderOfferConditionBadge(item.offerNote)}${m.note ? `<span><strong>Not:</strong> ${escapeHtml(m.note)}</span>` : ''}</div>`; })() : ''}
+                  ${item.offerNote ? (() => { const m = parseOfferNoteMeta(item.offerNote); return `<div class="text-[12px] text-[#525b55] flex flex-wrap items-center gap-1.5">${renderOfferConditionBadge(item.offerNote)}${renderGuideLinkBadge(item.offerNote)}${m.note ? `<span><strong>Not:</strong> ${escapeHtml(m.note.replace(/\[Kılavuz:[^\]]+\]/gi, '').trim())}</span>` : ''}</div>`; })() : ''}
                 </div>
               ` : ''}
 
@@ -4852,6 +4891,11 @@
                   <div class="chip-scroll">
                     ${['Type-C', 'Lightning', '3 Basamak', '5 Basamak', '6-8 mm Uç', 'Yıldız / Düz Uç'].map(tip => `<button type="button" data-usage-tip="${escapeHtml(tip)}" class="px-2.5 py-1 rounded-full bg-[#e0f2fe] text-[#075985] text-[10.5px] font-semibold flex-shrink-0">⚙ ${escapeHtml(tip)}</button>`).join('')}
                   </div>
+                </div>
+
+                <div>
+                  <label for="offer-guide-url" class="text-[11.5px] font-bold text-[#1c2520] block mb-1">Kullanım Kılavuzu / Video Linki (İsteğe bağlı)</label>
+                  <input id="offer-guide-url" type="url" maxlength="200" placeholder="https://youtube.com/... veya kılavuz linki" class="w-full bg-[#f7f5f0] border border-black/10 rounded-xl px-3 py-2 text-[12px] focus:outline-none focus:border-[#2f6f4e]" />
                 </div>
 
                 <button id="submit-offer-btn" type="button" class="btn-primary w-full py-3.5 text-[14.5px] ${!pendingOfferPhoto ? 'opacity-60' : ''}">
@@ -5064,7 +5108,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v55)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v56)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -5073,8 +5117,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v55)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Gürültülü Alet Nezaket Etiketi:</strong> Matkap, süpürge vb. için gündüz kullanım hatırlatması.<br>• <strong>Yarına Ertele (Saat Seçmeli):</strong> İstediğin iade saatini seçip karşı tarafa sor.<br>• <strong>Mini Güvenlik SSS:</strong> Rehberin en altında sık sorulan sorular.</div>
+                  <div class="text-[11px] font-extrabold text-[#7fd1a4] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v56)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Aynı Komşu Tek Buluşma:</strong> Birden fazla aktif işlemde tek teslim hatırlatıcısı.<br>• <strong>Kullanım Linki:</strong> Teklifte isteğe bağlı kılavuz/video linki ekleme.<br>• <strong>Buluşmada Tanıma İpucu:</strong> Tek tık kıyafet/konum tanıma baloncukları.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -5906,7 +5950,10 @@
           const noteEl = document.getElementById('offer-note-input');
           const rawNote = noteEl ? noteEl.value.trim() : '';
           const condTag = pendingOfferCondition ? '[Durum: ' + pendingOfferCondition + ']' : '';
-          const note = rawNote ? (condTag ? condTag + ' ' + rawNote : rawNote) : condTag;
+          const gUrlEl = document.getElementById('offer-guide-url');
+          const gUrl = gUrlEl ? gUrlEl.value.trim() : '';
+          const gTag = (gUrl && /^https?:\/\//i.test(gUrl)) ? ('[Kılavuz: ' + gUrl + ']') : '';
+          const note = [condTag, rawNote, gTag].filter(Boolean).join(' ');
           item.status = 'pending_approval';
           item.offerPhotoUrl = pendingOfferPhoto;
           item.offerNote = note;
