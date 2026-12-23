@@ -3627,8 +3627,9 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v80)': "✨ What's New (v80)",
-      'Var mı? v80 · Yenilikler': "Var mı? v80 · What's New",
+      '✨ Bu Sürümde Ne Yeni? (v81)': "✨ What's New (v81)",
+      'Filtreleri Sıfırla': 'Reset Filters',
+      'Var mı? v81 · Yenilikler': "Var mı? v81 · What's New",
       'Gör ›': 'View ›',
       'Giriş kapısı önündeyim': "I'm at the entrance gate",
       'Sağdaki banktayım': "I'm at the bench on the right",
@@ -3644,7 +3645,6 @@
       'Gizli: Yaklaşık bölge · Dokun': 'Private: Approximate area · Tap',
       '✓ Test Edildi': '✓ Verified',
       '⚠ Test edilmedi': '⚠ Not tested',
-      'Değiştir': 'Edit',
       'İlk Buluşma Güvenlik Kontrolü': 'First Meetup Safety Check',
       'Kamusal ve kalabalık nokta seçildi': 'Public and busy spot selected',
       'Ortam aydınlık / görüş açık': 'Well-lit / clear visibility',
@@ -3657,7 +3657,6 @@
       'Komşu Güven Kartı': 'Neighbor Trust Card',
       'Güven Kartı ›': 'Trust Card ›',
       'Ortalama Puan': 'Average Rating',
-      'Tamamlanan': 'Completed',
       'Zamanında İade': 'On-Time Return',
       'Son Paylaşım & Talep Kayıtları': 'Recent Sharing & Request Logs',
       "5 km'ye genişlet (Tümünü Gör)": "Expand to 5 km (Show All)",
@@ -3712,7 +3711,6 @@
       'Geri Bildirimi Paylaş / Kopyala': 'Share / Copy Feedback',
       '▶ Kullanım Linki': '▶ Guide Link',
       'Kullanım Kılavuzu / Video Linki (İsteğe bağlı)': 'User Guide / Video Link (Optional)',
-      'Sağdaki banktayım': 'By the right bench',
       'Giriş kapısının önündeyim': 'At the front entrance',
       'Siyah çantalıyım': 'Carrying a black bag',
       'Elimde poşet var': 'Holding a bag',
@@ -3752,7 +3750,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v80)', 'Var mı? complete feature guide (v80)'],
+      ['Var mı? güncel özellik rehberi (v81)', 'Var mı? complete feature guide (v81)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -4642,7 +4640,7 @@
               <button type="button" data-search-sort="newest" class="px-2 py-0.5 rounded-full transition ${state.searchSort === 'newest' ? 'bg-white text-[#18181b] shadow-sm' : 'text-[#66706a]'}">En Yeni</button>
             </div>
             ${q || state.urgentOnly || state.searchPhotoOnly || sCat !== 'Tümü' || state.searchRadius < 10000
-              ? `<button id="clear-search-btn" type="button" class="text-[12px] font-semibold text-[#2f6f4e]">Temizle</button>`
+              ? `<button id="clear-search-btn" type="button" class="text-[11.5px] font-bold text-[#2f6f4e]">Filtreleri Sıfırla</button>`
               : ''}
           </div>
         </div>
@@ -4895,7 +4893,7 @@
                   ` : ''}
 
                   <div class="chip-scroll">
-                    ${['Kaçta uygunsun?', 'Giriş kapısı önündeyim', 'Sağdaki banktayım', "2 dk'ya oradayım", 'Aşağı iniyorum', "5 dk'ya oradayım", 'Teslim aldım, teşekkürler'].map(msg => `
+                    ${['Kaçta uygunsun?', 'Giriş kapısı önündeyim', 'Sağdaki banktayım', 'Aşağı iniyorum', "5 dk'ya oradayım", 'Teslim aldım, teşekkürler'].map(msg => `
                       <button type="button" data-quick-msg="${escapeHtml(msg)}" data-msg-id="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-[#ece8df] text-[#1c2520] text-[11.5px] font-semibold flex-shrink-0">
                         ${escapeHtml(msg)}
                       </button>
@@ -5670,7 +5668,7 @@
         <button type="button" data-open-guide-whatsnew="1" class="card w-full mt-3 px-4 py-3 flex items-center justify-between text-left active:scale-[0.99] transition">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-2 h-2 rounded-full bg-[#f5b800] flex-shrink-0"></span>
-            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Var mı? v80 · Yenilikler</span>
+            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Var mı? v81 · Yenilikler</span>
           </div>
           <span class="text-[11.5px] font-bold text-[#71717a] flex-shrink-0">Gör ›</span>
         </button>
@@ -6214,7 +6212,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v80)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v81)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -6223,8 +6221,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v80)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Yanlışlıkla İptal Koruması:</strong> Eşleşme iptali, teklif geri çekme ve talep silme adımlarına kısa <em>"Emin misin?"</em> onayı eklendi.<br/>• <strong>Tek Dokunuşla Sürüm Notu:</strong> <em>Profil → Ayarlar</em>'ın en altından <em>Var mı? v80 · Yenilikler</em> satırına dokunarak yenilikleri anında açabilirsin.</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v81)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Sadeleştirme &amp; Temizlik:</strong> Tekrarlanan çeviri anahtarları temizlendi, sohbetteki benzer <em>2 dk</em> mesaj çipi kaldırıldı ve aramadaki <em>Temizle</em> etiketi netleştirildi (<em>×</em> = yazıyı sil, <em>Filtreleri Sıfırla</em> = tüm filtreler).</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
