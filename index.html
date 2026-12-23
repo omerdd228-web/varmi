@@ -750,6 +750,9 @@
 
     /* Leaflet map container & popups in dark mode */
     body.dark-mode .leaflet-container { background: #141816 !important; }
+    body.dark-mode .leaflet-tile-pane {
+      filter: invert(92%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(75%);
+    }
     body.dark-mode .leaflet-popup-content-wrapper,
     body.dark-mode .leaflet-popup-tip { background: #1e2421 !important; color: #f4f4f5 !important; }
     body.dark-mode .leaflet-popup-content * { color: #f4f4f5 !important; }
@@ -2356,10 +2359,9 @@
     let createMap = null;
     let createMarker = null;
     let pendingCreateCoords = (userLocation && typeof userLocation.lat === 'number') ? { lat: userLocation.lat, lng: userLocation.lng } : { lat: 41.0428, lng: 29.0094 };
-    const TILE_URL_LIGHT = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-    const TILE_URL_DARK = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+    const TILE_URL_MAIN = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
     function getMapTileUrl() {
-      return (typeof state !== 'undefined' && state && state.darkMode) ? TILE_URL_DARK : TILE_URL_LIGHT;
+      return TILE_URL_MAIN;
     }
 
     function mapsDirectionsUrl(lat, lng) {
@@ -2382,7 +2384,7 @@
       const lng = dc.lng;
       const detMaxZoom = dc.masked ? 14 : 18;
       detailMap = L.map(el, { zoomControl: false, attributionControl: false, maxZoom: detMaxZoom }).setView([lat, lng], dc.masked ? 13 : 16);
-      L.tileLayer(getMapTileUrl(), { maxZoom: detMaxZoom, subdomains: 'abcd' }).addTo(detailMap);
+      L.tileLayer(getMapTileUrl(), { maxZoom: detMaxZoom }).addTo(detailMap);
       L.circle([lat, lng], {
         radius: dc.masked ? 190 : 65,
         color: '#2f6f4e',
@@ -2412,7 +2414,7 @@
       }
       if (createMap) { try { createMap.remove(); } catch (e) {} createMap = null; }
       createMap = L.map(el, { zoomControl: true, attributionControl: false }).setView([pendingCreateCoords.lat, pendingCreateCoords.lng], 15);
-      L.tileLayer(getMapTileUrl(), { maxZoom: 19, subdomains: 'abcd' }).addTo(createMap);
+      L.tileLayer(getMapTileUrl(), { maxZoom: 19 }).addTo(createMap);
       createMarker = L.circleMarker([pendingCreateCoords.lat, pendingCreateCoords.lng], {
         radius: 8,
         color: '#ffffff',
@@ -2558,7 +2560,7 @@
       const hasMasked = items.some(it => getDisplayCoords(it).masked);
       const mapMaxZoom = hasMasked ? 14 : 18;
       homeMapInstance = L.map(el, { zoomControl: true, attributionControl: false, maxZoom: mapMaxZoom }).setView([centerLat, centerLng], hasMasked ? 13 : 15);
-      L.tileLayer(getMapTileUrl(), { maxZoom: mapMaxZoom, subdomains: 'abcd' }).addTo(homeMapInstance);
+      L.tileLayer(getMapTileUrl(), { maxZoom: mapMaxZoom }).addTo(homeMapInstance);
 
       const bounds = [];
       if (userLocation && typeof userLocation.lat === 'number') {
@@ -3714,13 +3716,13 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v92)': "✨ What's New (v92)",
+      '✨ Bu Sürümde Ne Yeni? (v93)': "✨ What's New (v93)",
       'Topluluk & Adalet Kuralları': 'Community & Fairness Rules',
       'Oku ›': 'Read ›',
       '🔒 Tüm Cihazlardan Çıkış Yap': '🔒 Sign Out From All Devices',
       "Apartman'a geç ›": 'Switch to Building ›',
       'Filtreleri Sıfırla': 'Reset Filters',
-      'Var mı? v92 · Yenilikler': "Var mı? v92 · What's New",
+      'Var mı? v93 · Yenilikler': "Var mı? v93 · What's New",
       'Gör ›': 'View ›',
       'Giriş kapısı önündeyim': "I'm at the entrance gate",
       'Sağdaki banktayım': "I'm at the bench on the right",
@@ -3857,7 +3859,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v92)', 'Var mı? complete feature guide (v92)'],
+      ['Var mı? güncel özellik rehberi (v93)', 'Var mı? complete feature guide (v93)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -6369,7 +6371,7 @@
         <button type="button" data-open-guide-whatsnew="1" class="card w-full mt-2 px-4 py-3 flex items-center justify-between text-left active:scale-[0.99] transition">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-2 h-2 rounded-full bg-[#f5b800] flex-shrink-0"></span>
-            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Var mı? v92 · Yenilikler</span>
+            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Var mı? v93 · Yenilikler</span>
           </div>
           <span class="text-[11.5px] font-bold text-[#71717a] flex-shrink-0">Gör ›</span>
         </button>
@@ -6917,7 +6919,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v92)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v93)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -6926,8 +6928,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v92)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Harita Gri Ekran Hatası Düzeltildi:</strong> CSP harita engeli kaldırıldı; açık temada canlı sokak haritası, koyu temada özel koyu harita yüklenir.<br/>• <strong>Koyu Tema Okunurluk İyileştirmesi:</strong> Tüm kart, uyarı, rozet ve metin renkleri koyu modda yüksek kontrastla okunur hale getirildi.</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v93)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>API Anahtarsız Harita:</strong> CartoDB <em>API KEY REQUIRED</em> uyarısı kaldırıldı; ücretsiz ArcGIS sokak haritası CSP izniyle sorunsuz yüklenir ve koyu modda otomatik koyu görünüme geçer.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
