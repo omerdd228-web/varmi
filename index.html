@@ -3624,7 +3624,7 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v75)': "✨ What's New (v75)",
+      '✨ Bu Sürümde Ne Yeni? (v76)': "✨ What's New (v76)",
       'Harita ›': 'Map ›',
       'Çantaya sığar': 'Fits in bag',
       'Elde taşınır': 'Carry by hand',
@@ -3740,7 +3740,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v75)', 'Var mı? complete feature guide (v75)'],
+      ['Var mı? güncel özellik rehberi (v76)', 'Var mı? complete feature guide (v76)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -4472,7 +4472,7 @@
               </button>
             </div>
             <div class="px-3 py-2 bg-white text-[11.5px] text-[#66706a] flex items-center justify-between">
-              <span>${filtered.length} açık talep gösteriliyor</span>
+              <span><strong>${state.activeCircle === 'mahalle' ? formatRadiusLabel(state.radius) + ' çevresi · ' : ''}</strong>${filtered.length} açık talep</span>
               <span class="font-semibold text-[#2f6f4e]">Gizli: Yaklaşık bölge · Dokun</span>
             </div>
           </div>
@@ -6160,7 +6160,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v75)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v76)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -6169,8 +6169,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v75)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Harita İçi Akıllı Genişlet Çipi:</strong> Seçili yarıçapta talep yok ama daha uzak çevrede açık talep varsa haritanın üstünde tek dokunuşluk genişletme çipi belirir.<br/>• <strong>Aramada Tek Dokunuşla Temizle (×):</strong> Arama kutusuna yazı yazdığında yanında beliren <em>×</em> butonuyla aramayı anında temizleyip yeni arama yapabilirsin.</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v76)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Harita Altı Yarıçap Etiketi:</strong> Haritanın alt satırında hangi çevre mesafesine baktığın (<em>500 m çevresi · X açık talep</em>) sürekli görünür.<br/>• <strong>Eksiksiz Taslak Kaydı:</strong> <em>+ Eşya Sor</em> taslağı artık seçtiğin <em>Boyut / Taşıma</em> etiketini de kaydedip geri yükler.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -9537,12 +9537,14 @@
         const hEl = document.getElementById('new-hint');
         const cEl = document.getElementById('new-category');
         const dEl = document.getElementById('new-duration');
+        const szElDraft = document.getElementById('new-size-select');
         state.createDraft = {
           title: tEl ? tEl.value : '',
           note: nEl ? nEl.value : '',
           hint: hEl ? hEl.value : '',
           category: cEl ? cEl.value : '',
-          duration: dEl ? dEl.value : ''
+          duration: dEl ? dEl.value : '',
+          size: szElDraft ? szElDraft.value : ''
         };
         saveState();
       }
@@ -9551,6 +9553,11 @@
     document.addEventListener('change', async (e) => {
       if (e.target && e.target.id === 'new-category') {
         createCatUserPicked = true;
+      }
+      if (e.target && e.target.id === 'new-size-select') {
+        if (!state.createDraft) state.createDraft = {};
+        state.createDraft.size = e.target.value || '';
+        saveState();
       }
       if (e.target && e.target.id === 'meeting-hint-photo-input') {
         const file = e.target.files && e.target.files[0];
