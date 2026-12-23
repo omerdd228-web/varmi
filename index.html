@@ -3659,13 +3659,13 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v85)': "✨ What's New (v85)",
+      '✨ Bu Sürümde Ne Yeni? (v86)': "✨ What's New (v86)",
       'Topluluk & Adalet Kuralları': 'Community & Fairness Rules',
       'Oku ›': 'Read ›',
       '🔒 Tüm Cihazlardan Çıkış Yap': '🔒 Sign Out From All Devices',
       "Apartman'a geç ›": 'Switch to Building ›',
       'Filtreleri Sıfırla': 'Reset Filters',
-      'Var mı? v85 · Yenilikler': "Var mı? v85 · What's New",
+      'Var mı? v86 · Yenilikler': "Var mı? v86 · What's New",
       'Gör ›': 'View ›',
       'Giriş kapısı önündeyim': "I'm at the entrance gate",
       'Sağdaki banktayım': "I'm at the bench on the right",
@@ -3682,6 +3682,11 @@
       '✓ Test Edildi': '✓ Verified',
       '⚠ Test edilmedi': '⚠ Not tested',
       'İlk Buluşma Güvenlik Kontrolü': 'First Meetup Safety Check',
+      'Yeni komşu · İlk teslimde ortak ve aydınlık alan tercih edin.': 'New neighbor · Prefer a public, well-lit spot for your first handover.',
+      'Buluşmada her şey yolunda mı?': 'Is everything okay at the meetup?',
+      '✓ Güvendeyim işaretlendi': '✓ Marked as safe',
+      '✓ Güvendeyim': '✓ I am safe',
+      'Acil Yardım': 'Emergency Help',
       'Kamusal ve kalabalık nokta seçildi': 'Public and busy spot selected',
       'Ortam aydınlık / görüş açık': 'Well-lit / clear visibility',
       'Zaman damgalı teslim fotoğrafı hazır': 'Timestamped handover photo ready',
@@ -3786,7 +3791,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v85)', 'Var mı? complete feature guide (v85)'],
+      ['Var mı? güncel özellik rehberi (v86)', 'Var mı? complete feature guide (v86)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -4280,7 +4285,25 @@
       if (!item || item.status !== 'matched') return '';
       const checks = getMeetupChecks(item.id);
       const done = checks.filter(Boolean).length;
+      const otherName = item.isMine ? (item.offerBy || '') : (item.owner || '');
+      const otherStats = otherName ? getNeighborTrustStats(otherName) : null;
+      const isFreshNeighbor = Boolean(otherStats && otherStats.doneCount === 0);
+      const okMarked = isCheckinOk(item.id);
       return `
+        ${isFreshNeighbor ? `
+        <div class="rounded-xl px-3 py-2 mb-2.5 bg-[#fff6d6] border border-[#f5b800]/50 text-[#18181b] text-[11.5px] font-semibold flex items-center gap-2">
+          <i data-lucide="info" class="w-4 h-4 text-[#b45309] flex-shrink-0"></i>
+          <span>Yeni komşu · İlk teslimde ortak ve aydınlık alan tercih edin.</span>
+        </div>` : ''}
+        <div class="rounded-xl p-2.5 mb-2.5 border border-[#18181b]/15 bg-[#f8f8f6] flex items-center justify-between gap-2">
+          <div class="text-[11.5px] font-bold text-[#18181b] leading-tight">
+            ${okMarked ? '✓ Güvendeyim işaretlendi' : 'Buluşmada her şey yolunda mı?'}
+          </div>
+          <div class="flex items-center gap-1.5 flex-shrink-0">
+            ${okMarked ? '' : `<button type="button" data-checkin-ok="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-[#2f6f4e] text-white text-[11px] font-extrabold active:scale-95">✓ Güvendeyim</button>`}
+            <button type="button" data-open-sos="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-[#b42318] text-white text-[11px] font-extrabold active:scale-95">Acil Yardım</button>
+          </div>
+        </div>
         <div class="card p-3.5 mb-3">
           <div class="flex items-center justify-between gap-2 mb-2">
             <div class="text-[12.5px] font-extrabold text-[#18181b] flex items-center gap-1.5">
@@ -4564,6 +4587,120 @@
       try { localStorage.setItem(CREATE_RATE_KEY, JSON.stringify(stamps)); } catch (e) {}
     }
 
+
+    // === v86: Kişisel Veri, Sohbet Taciz/Hız Freni, Rapor Soğuma & Buluşma Kontrolü ===
+    function detectPersonalData(text) {
+      const raw = String(text || '');
+      const compact = raw.replace(/[\s\-().]/g, '');
+      if (/(?:^|\D)[1-9]\d{10}(?:\D|$)/.test(raw) || /(?:^|\D)[1-9]\d{10}(?:\D|$)/.test(compact.replace(/\+?90(?=5\d{9})/g, ''))) {
+        const m = raw.match(/(?:^|\D)([1-9]\d{10})(?:\D|$)/);
+        if (m && !m[1].startsWith('5')) return 'TC Kimlik No';
+      }
+      if (/(?:\+90|0)?\s*5\d{2}[\s\-().]*\d{3}[\s\-().]*\d{2}[\s\-().]*\d{2}/.test(raw)) return 'Telefon Numarası';
+      if (/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(raw)) return 'E-posta Adresi';
+      if (/(?:^|\s)(daire|d:|kat\s*:|apt\.?\s*no|bina\s*no|blok\s*no|kap[ıi]\s*no|sokak\s*no)\s*[:\d]/i.test(raw)) return 'Açık Adres / Daire No';
+      return '';
+    }
+
+    const CHAT_ABUSE_PATTERNS = [
+      /(^|\s)(seni|sizi|onu)\s+(oldururum|dov(er|urum)|gebertirim|bulurum|yakarim|keserim|bitiririm|sicirtirim)/i,
+      /(^|\s)(tehdit|harac|santaj|bicaklayacagim|evini biliyorum|okulunu biliyorum)/i,
+      /(^|\s)(gerizekali|salak|aptal|serefsiz|namussuz|haysiyetsiz|orospu|pezevenk|pic|sik(er|eyim|im)|amk|aq|yavsak|ibne|kaltak|kahpe)(\s|$)/i
+    ];
+    function checkChatAbuse(text) {
+      const s = normalizeTrForFilter(text);
+      for (const rx of CHAT_ABUSE_PATTERNS) {
+        if (rx.test(s)) return true;
+      }
+      return false;
+    }
+
+    const CHAT_ABUSE_STRIKES_KEY = 'varmi_chat_abuse_strikes_v1';
+    function handleChatAbuseAttempt(item, text) {
+      let strikes = 0;
+      try { strikes = Number(localStorage.getItem(CHAT_ABUSE_STRIKES_KEY) || '0') || 0; } catch (e) {}
+      strikes += 1;
+      try { localStorage.setItem(CHAT_ABUSE_STRIKES_KEY, String(strikes)); } catch (e) {}
+      if (strikes >= 3) {
+        showToast('⛔ Tekrarlanan hakaret/tehdit nedeniyle otomatik bildirim oluşturuldu.');
+        if (item && typeof submitReportDb === 'function') {
+          submitReportDb({
+            id: item.id,
+            owner: (state && state.profile && state.profile.name) || 'Bilinmiyor',
+            ownerId: (typeof currentUser !== 'undefined' && currentUser && currentUser.id) || null
+          }, 'Otomatik Sohbet İhlali (3. deneme): ' + String(text || '').slice(0, 80));
+        }
+      } else {
+        showToast('⚠️ Saygısız/tehdit içeren mesaj engellendi (Uyarı ' + strikes + '/3).');
+      }
+    }
+
+    const CHAT_RATE_KEY = 'varmi_chat_rate_v1';
+    function checkChatRateLimit() {
+      const now = Date.now();
+      const windowMs = 60 * 1000;
+      let stamps = [];
+      try {
+        const raw = JSON.parse(localStorage.getItem(CHAT_RATE_KEY) || '[]');
+        stamps = Array.isArray(raw) ? raw.filter(t => typeof t === 'number' && now - t < windowMs) : [];
+      } catch (e) { stamps = []; }
+      if (stamps.length >= 8) {
+        showToast('⏳ Çok hızlı mesaj gönderiyorsun. Lütfen birkaç saniye bekle.');
+        return false;
+      }
+      stamps.push(now);
+      try { localStorage.setItem(CHAT_RATE_KEY, JSON.stringify(stamps)); } catch (e) {}
+      return true;
+    }
+
+    const REPORT_GUARD_KEY = 'varmi_report_guard_v1';
+    function checkReportCooldown(targetName) {
+      const now = Date.now();
+      const dayMs = 24 * 60 * 60 * 1000;
+      let logs = [];
+      try {
+        const raw = JSON.parse(localStorage.getItem(REPORT_GUARD_KEY) || '[]');
+        logs = Array.isArray(raw) ? raw.filter(x => x && typeof x.at === 'number' && now - x.at < dayMs) : [];
+      } catch (e) { logs = []; }
+      const targetKey = String(targetName || '').trim().toLowerCase();
+      if (targetKey && logs.some(x => x.target === targetKey)) {
+        showToast('⏳ Bu komşu için son 24 saat içinde zaten bir şikâyet gönderdin.');
+        return false;
+      }
+      if (logs.length >= 3) {
+        showToast('⏳ Adalet kuralı gereği 24 saat içinde en fazla 3 şikâyet gönderebilirsin.');
+        return false;
+      }
+      return true;
+    }
+    function recordReportStamp(targetName) {
+      const now = Date.now();
+      const dayMs = 24 * 60 * 60 * 1000;
+      let logs = [];
+      try {
+        const raw = JSON.parse(localStorage.getItem(REPORT_GUARD_KEY) || '[]');
+        logs = Array.isArray(raw) ? raw.filter(x => x && typeof x.at === 'number' && now - x.at < dayMs) : [];
+      } catch (e) { logs = []; }
+      logs.push({ target: String(targetName || '').trim().toLowerCase(), at: now });
+      try { localStorage.setItem(REPORT_GUARD_KEY, JSON.stringify(logs)); } catch (e) {}
+    }
+
+    const CHECKIN_OK_KEY = 'varmi_checkin_ok_v1';
+    function isCheckinOk(reqId) {
+      try {
+        const all = JSON.parse(localStorage.getItem(CHECKIN_OK_KEY) || '{}');
+        return Boolean(all[String(reqId)]);
+      } catch (e) { return false; }
+    }
+    function markCheckinOk(reqId) {
+      try {
+        const all = JSON.parse(localStorage.getItem(CHECKIN_OK_KEY) || '{}');
+        all[String(reqId)] = Date.now();
+        localStorage.setItem(CHECKIN_OK_KEY, JSON.stringify(all));
+      } catch (e) {}
+      showToast('✓ Her şey yolunda olarak kaydedildi');
+      renderModal();
+    }
     function hasSuspiciousLinkText(text) {
       const s = String(text || '').toLowerCase();
       if (/\b(bit\.ly|tinyurl\.com|t\.me|linktr\.ee|cutt\.ly|is\.gd|rb\.gy|shorturl\.at|goo\.gl)\b/i.test(s)) return true;
@@ -6009,7 +6146,7 @@
         <button type="button" data-open-guide-whatsnew="1" class="card w-full mt-2 px-4 py-3 flex items-center justify-between text-left active:scale-[0.99] transition">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-2 h-2 rounded-full bg-[#f5b800] flex-shrink-0"></span>
-            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Var mı? v85 · Yenilikler</span>
+            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Var mı? v86 · Yenilikler</span>
           </div>
           <span class="text-[11.5px] font-bold text-[#71717a] flex-shrink-0">Gör ›</span>
         </button>
@@ -6557,7 +6694,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v85)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v86)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -6566,8 +6703,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v85)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Sunucu Engel Senkronu:</strong> Askı veya kalıcı engel durumu doğrudan <em>user_standing</em> tablosundan okunur; başka cihazdan girilse bile kilit uygulanır.<br/>• <strong>Spam / Bot Hız Limiti:</strong> 10 dakika içinde en fazla 3 yeni talep açılabilir.<br/>• <strong>Oltalama Link Kalkanı:</strong> Sohbette kısaltılmış veya bilinmeyen dış linklere otomatik güvenlik uyarısı düşer.</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v86)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Kişisel Veri Kalkanı:</strong> Açık ilanlarda TC kimlik, telefon, e-posta ve daire/adres ifşası engellenir; sohbette gönderim öncesi onay sorulur.<br/>• <strong>Sohbet Taciz &amp; Hız Freni:</strong> Hakaret/tehdit mesajları engellenir (3. tekrarda otomatik bildirim), dakikada en fazla 8 mesaj sınırı çalışır.<br/>• <strong>Güvende misin? &amp; Yeni Komşu Notu:</strong> Buluşma sırasında tek dokunuşla <em>Güvendeyim / Acil Yardım</em> kartı ve ilk paylaşımlarda nazik uyarı görünür.<br/>• <strong>İntikam Şikâyeti Freni:</strong> Aynı komşuya 24 saatte 1, toplamda günde 3 şikâyet sınırı ile haksız raporlama önlenir.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -7355,6 +7492,15 @@
       const item = state.requests.find(r => r.id === id);
       if (!item || !text.trim()) return;
       item.messages = normalizeMessages(item.messages);
+      if (!checkChatRateLimit()) return;
+      if (checkChatAbuse(text)) {
+        handleChatAbuseAttempt(item, text);
+        return;
+      }
+      const pdHitChat = detectPersonalData(text);
+      if (pdHitChat && !confirm('⚠️ Mesajında ' + pdHitChat + ' tespit edildi. Bu bilgiyi paylaşmak istediğine emin misin?')) {
+        return;
+      }
       if (hasSuspiciousLinkText(text)) {
         item.messages.push({
           sender: 'system',
@@ -7652,6 +7798,8 @@
           if (!activeModal || activeModal.type !== 'report') return;
           const item = state.requests.find(r => r.id === activeModal.id);
           if (item) {
+            if (!checkReportCooldown(item.owner)) return;
+            recordReportStamp(item.owner);
             if (!Array.isArray(state.blockedOwners)) state.blockedOwners = [];
             if (!state.blockedOwners.includes(item.owner)) state.blockedOwners.push(item.owner);
             item.status = 'open';
@@ -7880,6 +8028,11 @@
           if (!checkCreateRateLimit()) return;
           const hitCreate = checkProhibitedContent(title + ' ' + noteCheckVal);
           if (hitCreate) { handleProhibitedAttempt(title + ' ' + noteCheckVal, hitCreate); return; }
+          const pdHitCreate = detectPersonalData(title + ' ' + noteCheckVal);
+          if (pdHitCreate) {
+            showToast('🛡️ Güvenliğin için açık ilanda ' + pdHitCreate + ' paylaşma; eşleşme sonrası sohbette yazabilirsin.');
+            return;
+          }
           recordCreateRateStamp();
           const category = document.getElementById('new-category').value;
           const duration = document.getElementById('new-duration').value;
@@ -10191,6 +10344,13 @@
         e.preventDefault();
         e.stopPropagation();
         toggleMeetupCheck(chkBtn.getAttribute('data-toggle-meetup-check'), Number(chkBtn.getAttribute('data-check-idx') || 0));
+        return;
+      }
+      const okBtn = e.target && e.target.closest ? e.target.closest('[data-checkin-ok]') : null;
+      if (okBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        markCheckinOk(okBtn.getAttribute('data-checkin-ok'));
         return;
       }
       const repBtn = e.target && e.target.closest ? e.target.closest('[data-repeat-title]') : null;
