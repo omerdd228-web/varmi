@@ -1671,6 +1671,20 @@
             canvas.height = h;
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, w, h);
+            try {
+              const sample = ctx.getImageData(0, 0, w, h).data;
+              let lumSum = 0;
+              let lumCount = 0;
+              const step = Math.max(4, Math.floor(sample.length / 4000) * 4);
+              for (let i = 0; i < sample.length; i += step) {
+                lumSum += (0.299 * sample[i] + 0.587 * sample[i + 1] + 0.114 * sample[i + 2]);
+                lumCount += 1;
+              }
+              const avgLum = lumCount ? (lumSum / lumCount) : 128;
+              if (avgLum < 55 && typeof showToast === 'function') {
+                setTimeout(() => showToast('💡 Fotoğraf oldukça karanlık görünüyor. Daha aydınlık çekersen kanıt daha net olur.'), 150);
+              }
+            } catch (e) {}
             if (stampText) {
               const fs = Math.max(11, Math.round(w * 0.026));
               ctx.font = `700 ${fs}px system-ui, -apple-system, sans-serif`;
@@ -3660,13 +3674,13 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v89)': "✨ What's New (v89)",
+      '✨ Bu Sürümde Ne Yeni? (v91)': "✨ What's New (v91)",
       'Topluluk & Adalet Kuralları': 'Community & Fairness Rules',
       'Oku ›': 'Read ›',
       '🔒 Tüm Cihazlardan Çıkış Yap': '🔒 Sign Out From All Devices',
       "Apartman'a geç ›": 'Switch to Building ›',
       'Filtreleri Sıfırla': 'Reset Filters',
-      'Var mı? v89 · Yenilikler': "Var mı? v89 · What's New",
+      'Var mı? v91 · Yenilikler': "Var mı? v91 · What's New",
       'Gör ›': 'View ›',
       'Giriş kapısı önündeyim': "I'm at the entrance gate",
       'Sağdaki banktayım': "I'm at the bench on the right",
@@ -3694,6 +3708,9 @@
       'Anladım, kısa göster': 'Got it, show brief note',
       '📸 Kanıt Özetini Gör (Salt-Okunur)': '📸 View Read-Only Evidence Summary',
       '⚖️ Haksızlık / İtiraz Kaydı Bırak': '⚖️ Submit Fairness Appeal',
+      '⏰ +15 dk Gecikeceğim': '⏰ Running 15 min late',
+      'Gelemedim (İptal)': "Couldn't make it (Cancel)",
+      '📋 Kanıt Özetini Kopyala': '📋 Copy Evidence Summary',
       'Canlı Kamera ile Fotoğraf Çek': 'Take Live Camera Photo',
       'Canlı çekim: Eşyanın yanında elin veya kısa not görünsün': 'Live capture: Include your hand or a quick note beside the item',
       'Kamusal ve kalabalık nokta seçildi': 'Public and busy spot selected',
@@ -3800,7 +3817,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v89)', 'Var mı? complete feature guide (v89)'],
+      ['Var mı? güncel özellik rehberi (v91)', 'Var mı? complete feature guide (v91)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -4342,7 +4359,11 @@
         <div class="rounded-xl px-3 py-2 mb-2.5 bg-[#f8f8f6] border border-[#18181b]/12 text-[10.5px] leading-snug text-[#3f3f46]">
           <strong class="text-[#18181b]">🔒 Ters PIN:</strong> Baskı altında kodu tersten gir (örn. <strong>4821 → 1284</strong>). Karşı taraf fark etmez, gizli uyarı kaydı açılır.
         </div>`}
-        <button type="button" data-open-evidence="${escapeHtml(item.id)}" class="w-full mb-2.5 px-3 py-2 rounded-xl bg-white border border-[#18181b]/15 text-[#18181b] text-[11px] font-bold flex items-center justify-between active:scale-[0.99]">
+        <div class="grid grid-cols-2 gap-1.5 mb-2.5">
+          <button type="button" data-delay-meetup="${escapeHtml(item.id)}" class="px-2.5 py-2 rounded-xl bg-[#fff6d6] border border-[#f5b800]/60 text-[#18181b] text-[11px] font-bold active:scale-[0.99]">⏰ +15 dk Gecikeceğim</button>
+          <button type="button" data-cant-make-meetup="${escapeHtml(item.id)}" class="px-2.5 py-2 rounded-xl bg-[#fef3f2] border border-[#b42318]/20 text-[#b42318] text-[11px] font-bold active:scale-[0.99]">Gelemedim (İptal)</button>
+        </div>
+                <button type="button" data-open-evidence="${escapeHtml(item.id)}" class="w-full mb-2.5 px-3 py-2 rounded-xl bg-white border border-[#18181b]/15 text-[#18181b] text-[11px] font-bold flex items-center justify-between active:scale-[0.99]">
           <span>📸 Kanıt Özetini Gör (Salt-Okunur)</span>
           <span class="text-[#66706a]">›</span>
         </button>
@@ -5580,6 +5601,9 @@
                       <i data-lucide="clock" class="w-3.5 h-3.5"></i>
                       <span>Yarına Ertele İste (Saat Seç)</span>
                     </button>
+                    <button type="button" data-open-evidence="${escapeHtml(item.id)}" class="w-full py-2 mt-1.5 rounded-xl bg-white border border-[#18181b]/15 text-[#18181b] text-[11.5px] font-bold inline-flex items-center justify-center gap-1.5 active:scale-[0.99] transition">
+                      <span>📸 Kanıt Özetini Gör (Salt-Okunur)</span>
+                    </button>
                   ` : ''}
 
                   <div class="grid grid-cols-2 gap-2 pt-1">
@@ -6305,7 +6329,7 @@
         <button type="button" data-open-guide-whatsnew="1" class="card w-full mt-2 px-4 py-3 flex items-center justify-between text-left active:scale-[0.99] transition">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-2 h-2 rounded-full bg-[#f5b800] flex-shrink-0"></span>
-            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Var mı? v89 · Yenilikler</span>
+            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Var mı? v91 · Yenilikler</span>
           </div>
           <span class="text-[11.5px] font-bold text-[#71717a] flex-shrink-0">Gör ›</span>
         </button>
@@ -6853,7 +6877,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v89)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v91)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -6862,8 +6886,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v89)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>İlk Sefer Düzeltme Hakkı:</strong> Kelime veya dil filtresine ilk kez takıldığında uyarı puanı yazılmaz; düzenleyip yeniden gönderme şansı tanınır.<br/>• <strong>Salt-Okunur Kanıt Özeti:</strong> Buluşma ekranından teslim/iade fotoğraflarını ve zaman damgalarını tek ekranda kilitleyip görebilirsin.<br/>• <strong>İtiraz &amp; Savunma Kaydı:</strong> Haksızlık düşündüğün durumda tek tıkla açıklama/itiraz bırakabilirsin.</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v91)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Ödünçte Her Zaman Kanıt Erişimi:</strong> <em>borrowed</em> aşamasında da salt-okunur kanıt özeti tek dokunuşla açılır ve panoya kopyalanabilir.<br/>• <strong>Taslak Kullanım Koşulları &amp; KVKK Özeti:</strong> <em>Topluluk &amp; Adalet Kuralları</em> ekranına aracı platform sorumluluk sınırı ve veri özeti eklendi.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -7579,7 +7603,8 @@
                       </div>
                     </div>
                     <p class="text-[10.5px] text-[#525b55] leading-snug">Bu özet ekranı düzenlenemez ve tarafların anlaşmazlık halinde aynı zaman damgalı kayıtları görmesi içindir.</p>
-                    <button type="button" data-open-appeal="1" class="btn-soft w-full py-2 text-[12px] font-bold">⚖️ Haksızlık / İtiraz Kaydı Bırak</button>
+                    <button type="button" data-copy-evidence="${escapeHtml(evItem.id)}" class="btn-soft w-full py-2 text-[12px] font-bold">📋 Kanıt Özetini Kopyala</button>
+                                        <button type="button" data-open-appeal="1" class="btn-soft w-full py-2 text-[12px] font-bold">⚖️ Haksızlık / İtiraz Kaydı Bırak</button>
                     <button type="button" data-close-modal="btn" class="btn-primary w-full py-2.5 text-[13px] font-extrabold">Kapat</button>
                   </div>
                 </div>
@@ -7601,6 +7626,11 @@
                 <div class="card p-3"><strong>3. Ön Ödeme / IBAN Yasağı:</strong> Var mı? ücretsiz mikro paylaşım ağıdır. Uygulama dışı kapora, havale veya IBAN talepleri uyarı verir ve şikâyet edilebilir.</div>
                 <div class="card p-3"><strong>4. Adil Puanlama:</strong> Yalnızca 4 haneli teslim/iade kodu doğrulanmış gerçek işlemler puanlanabilir; intikam veya sahte şikâyetlere karşı inceleme uygulanır.</div>
                 <div class="card p-3"><strong>5. İtiraz Hakkı:</strong> Hiçbir kullanıcı tek taraflı asılsız şikâyetle haksız cezalandırılmaz; kısıt durumunda her zaman itiraz / yeniden inceleme hakkı açıktır.</div>
+                <div class="card p-3 bg-[#f8f8f6] border-[#18181b]/15 space-y-1 text-[11.5px] leading-snug">
+                  <div class="font-extrabold text-[#18181b]">📄 Taslak Kullanım Koşulları &amp; Sorumluluk Özeti</div>
+                  <p><strong>Aracı platform:</strong> Var mı?, komşuları buluşturan ücretsiz bir paylaşım aracıdır; ödünç verilen eşyaların mülkiyeti, kaybı, hasarı veya iade edilmemesinden doğrudan sorumlu değildir.</p>
+                  <p><strong>Veri &amp; gizlilik (KVKK özeti):</strong> Fotoğraflar, yaklaşık konum, sohbet ve acil durum kayıtları yalnızca paylaşım güvenliği ve eşleşme amacıyla işlenir; açık adres diğer kullanıcılara gösterilmez. Veriler yalnızca yasal zorunluluk halinde resmi makamlarla paylaşılabilir.</p>
+                </div>
               </div>
               <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[14px] mt-4">Anladım</button>
             </div>
@@ -10581,7 +10611,44 @@
         dismissDuressTip();
         return;
       }
-      const evBtn = e.target && e.target.closest ? e.target.closest('[data-open-evidence]') : null;
+      const delayBtn = e.target && e.target.closest ? e.target.closest('[data-delay-meetup]') : null;
+      if (delayBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        const item = state.requests.find(r => r.id === delayBtn.getAttribute('data-delay-meetup'));
+        if (item) {
+          item.messages = normalizeMessages(item.messages);
+          item.messages.push({ sender: 'me', text: 'Kusura bakma, yaklaşık 15 dk gecikeceğim. Müsaitsen hemen geliyorum.' });
+          item.checkinEndsAt = (item.checkinEndsAt ? Math.max(Date.now(), Number(item.checkinEndsAt)) : Date.now()) + 15 * 60 * 1000;
+          saveState();
+          updateRequestDb(item);
+          showToast('⏰ Karşı tarafa +15 dk gecikme bilgisi gönderildi.');
+          render();
+        }
+        return;
+      }
+      const cantBtn = e.target && e.target.closest ? e.target.closest('[data-cant-make-meetup]') : null;
+      if (cantBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!confirm('Bugün gelemediğini bildirip eşleşmeyi iptal etmek istiyor musun? Talep diğer komşular için tekrar açılır.')) return;
+        const item = state.requests.find(r => r.id === cantBtn.getAttribute('data-cant-make-meetup'));
+        if (item) {
+          item.messages = normalizeMessages(item.messages);
+          item.messages.push({ sender: 'system', text: 'Eşleşme nazikçe iptal edildi (gelemedi). Talep yeniden açıldı.' });
+          item.status = 'open';
+          item.checkinEndsAt = null;
+          item.pin = null;
+          saveState();
+          updateRequestDb(item);
+          activeModal = null;
+          showToast('Eşleşme iptal edildi; talep komşular için yeniden açıldı.');
+          renderModal();
+          render();
+        }
+        return;
+      }
+            const evBtn = e.target && e.target.closest ? e.target.closest('[data-open-evidence]') : null;
       if (evBtn) {
         e.preventDefault();
         e.stopPropagation();
@@ -10589,7 +10656,32 @@
         renderModal();
         return;
       }
-      const appealBtn = e.target && e.target.closest ? e.target.closest('[data-open-appeal]') : null;
+      const copyEvBtn = e.target && e.target.closest ? e.target.closest('[data-copy-evidence]') : null;
+      if (copyEvBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        const ev = state.requests.find(r => r.id === copyEvBtn.getAttribute('data-copy-evidence'));
+        if (ev) {
+          const summary = [
+            'Var mı? — Kanıt Özeti',
+            'Tarih: ' + new Date().toLocaleString('tr-TR'),
+            'Eşya: ' + (ev.title || '-'),
+            'İsteyen: ' + (ev.owner || '-'),
+            'Paylaşan: ' + (ev.offerBy || '-'),
+            'Buluşma Noktası: ' + (ev.meetingPoint || '-'),
+            'Durum: ' + (ev.status || '-'),
+            'Teslim Fotoğrafı: ' + (ev.offerPhoto ? 'Var (zaman damgalı)' : 'Yok'),
+            'İade Fotoğrafı: ' + (ev.returnPhoto ? 'Var (zaman damgalı)' : 'Yok')
+          ].join('\n');
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(summary).then(() => showToast('📋 Kanıt özeti panoya kopyalandı.')).catch(() => showToast('Kopyalanamadı, ekran görüntüsü alabilirsin.'));
+          } else {
+            showToast('Kopyalanamadı, ekran görüntüsü alabilirsin.');
+          }
+        }
+        return;
+      }
+            const appealBtn = e.target && e.target.closest ? e.target.closest('[data-open-appeal]') : null;
       if (appealBtn) {
         e.preventDefault();
         e.stopPropagation();
