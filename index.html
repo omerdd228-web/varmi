@@ -3630,11 +3630,13 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v83)': "✨ What's New (v83)",
+      '✨ Bu Sürümde Ne Yeni? (v84)': "✨ What's New (v84)",
+      'Topluluk & Adalet Kuralları': 'Community & Fairness Rules',
+      'Oku ›': 'Read ›',
       '🔒 Tüm Cihazlardan Çıkış Yap': '🔒 Sign Out From All Devices',
       "Apartman'a geç ›": 'Switch to Building ›',
       'Filtreleri Sıfırla': 'Reset Filters',
-      'Var mı? v83 · Yenilikler': "Var mı? v83 · What's New",
+      'Var mı? v84 · Yenilikler': "Var mı? v84 · What's New",
       'Gör ›': 'View ›',
       'Giriş kapısı önündeyim': "I'm at the entrance gate",
       'Sağdaki banktayım': "I'm at the bench on the right",
@@ -3755,7 +3757,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v83)', 'Var mı? complete feature guide (v83)'],
+      ['Var mı? güncel özellik rehberi (v84)', 'Var mı? complete feature guide (v84)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -4435,6 +4437,63 @@
         }
       }
       return c.toDataURL('image/png');
+    }
+
+    const PROHIBITED_STRIKE_KEY = 'varmi_prohibited_strikes_v1';
+    const PROHIBITED_SAFE_EXCEPTIONS = [
+      'meyve bicagi', 'ekmek bicagi', 'pasta bicagi', 'yemek bicagi',
+      'tereyagi bicagi', 'maket bicagi', 'oyuncak silah', 'su tabancasi',
+      'sicak silikon tabancasi', 'silikon tabancasi', 'boya tabancasi',
+      'sac kurutma tabancasi', 'ates olcer', 'agri kesici bant', 'ilac kutusu'
+    ];
+    const PROHIBITED_PATTERNS = [
+      /\b(tabanca|tufek|pompali|mermi|fisek|cephane|musta|biber\s*gazi|sok\s*cihazi|kelepce|sustali|kilic|hancer|pala)\b/i,
+      /\b(uyusturucu|esrar|eroin|kokain|bonzai|metamfetamin|extasy|ecstasy|kenevir|sentetik\s*madde)\b/i,
+      /\b(patlayici|dinamit|barut|el\s*bombasi|havai\s*fisek|yanici\s*kimyasal|kezzap|asit\s*sisesi)\b/i,
+      /\b(calinti|kacak|sahte\s*para|sahte\s*belge|sahte\s*kimlik|receteli\s*ilac|antibiyotik|psikiyatri\s*ilaci)\b/i,
+      /\b(alkol|raki|votka|viski|cin|sarap|bira|sigara|tutun|nargile|elektronik\s*sigara|puf\s*bar|vape)\b/i
+    ];
+    function normalizeTrForFilter(raw) {
+      return String(raw || '').toLowerCase()
+        .replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u')
+        .replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c');
+    }
+    function checkProhibitedContent(text) {
+      let s = normalizeTrForFilter(text);
+      if (!s.trim()) return null;
+      PROHIBITED_SAFE_EXCEPTIONS.forEach(ex => { s = s.split(ex).join(' '); });
+      for (const re of PROHIBITED_PATTERNS) {
+        const m = s.match(re);
+        if (m) return m[0];
+      }
+      return null;
+    }
+    function handleProhibitedAttempt(rawText, matchedWord) {
+      let strikes = 0;
+      try { strikes = Number(localStorage.getItem(PROHIBITED_STRIKE_KEY) || 0) + 1; localStorage.setItem(PROHIBITED_STRIKE_KEY, String(strikes)); } catch (e) { strikes = 1; }
+      if (strikes >= 3) {
+        try { if (typeof markDeviceBanned === 'function') markDeviceBanned(); } catch (e) {}
+        try {
+          if (typeof sbClient !== 'undefined' && sbClient && currentUser) {
+            sbClient.from('reports').insert({
+              reporter_id: currentUser.id,
+              reason: 'Otomatik Yasaklı İçerik (3. deneme): ' + matchedWord,
+              details: String(rawText || '').slice(0, 180)
+            }).then(() => {}).catch(() => {});
+          }
+        } catch (e) {}
+        showToast('3. yasaklı içerik denemesi nedeniyle hesap askıya alındı. Hata varsa itiraz edebilirsin.');
+        activeModal = null;
+        renderModal();
+        render();
+        return;
+      }
+      showToast('⚠️ Yasaklı/riskli içerik engellendi (' + strikes + '/3 uyarı). 3. denemede hesap askıya alınır.');
+    }
+    function hasPaymentScamText(text) {
+      const s = String(text || '').toLowerCase();
+      if (/\btr\s?\d{2}[\d\s]{14,}\b/i.test(s)) return true;
+      return /\b(iban|havale|eft|kapora|ön\s*ödeme|on\s*odeme|depozito\s*gönder|papara)\b/i.test(s);
     }
 
     function sanitizeHttpUrl(raw) {
@@ -5853,10 +5912,18 @@
           </div>
         </div>
 
-        <button type="button" data-open-guide-whatsnew="1" class="card w-full mt-3 px-4 py-3 flex items-center justify-between text-left active:scale-[0.99] transition">
+        <button type="button" data-open-community-rules="1" class="card w-full mt-3 px-4 py-3 flex items-center justify-between text-left active:scale-[0.99] transition">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-[14px]">⚖️</span>
+            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Topluluk &amp; Adalet Kuralları</span>
+          </div>
+          <span class="text-[11.5px] font-bold text-[#71717a] flex-shrink-0">Oku ›</span>
+        </button>
+
+        <button type="button" data-open-guide-whatsnew="1" class="card w-full mt-2 px-4 py-3 flex items-center justify-between text-left active:scale-[0.99] transition">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-2 h-2 rounded-full bg-[#f5b800] flex-shrink-0"></span>
-            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Var mı? v83 · Yenilikler</span>
+            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Var mı? v84 · Yenilikler</span>
           </div>
           <span class="text-[11.5px] font-bold text-[#71717a] flex-shrink-0">Gör ›</span>
         </button>
@@ -6404,7 +6471,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v83)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v84)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -6413,8 +6480,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v83)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Cihaz İçi (Offline) QR Üretimi:</strong> Teslim, iade ve grup davet QR kodları artık hiçbir dış sunucuya gönderilmeden doğrudan telefonun içinde üretilir (<em>api.qrserver.com</em> tamamen kaldırıldı).<br/>• <strong>Tüm Cihazlardan Çıkış:</strong> <em>Profil → Ayarlar</em> içine tek dokunuşla tüm aktif oturumları kapatan güvenlik butonu eklendi.</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v84)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Yasaklı İçerik Kalkanı (3 Kademeli):</strong> Yasa dışı/tehlikeli içerikler yayınlanmadan engellenir (masum mutfak eşyaları korunur); <strong>3. tekrarlanan denemede</strong> hesap otomatik askıya alınır ve incelemeye düşer.<br/>• <strong>IBAN / Kapora Uyarı Kalkanı:</strong> Sohbette uygulama dışı ödeme/IBAN ifadeleri geçince anında güvenlik uyarısı verilir.<br/>• <strong>Topluluk &amp; Adalet Kuralları:</strong> <em>Profil → Ayarlar</em> altına sade 5 maddelik kurallar ekranı eklendi.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -7096,7 +7163,29 @@
             </div>
           </div>
         `;
-            } else if (activeModal.type === 'trustCard') {
+            } else if (activeModal.type === 'communityRules') {
+        root.innerHTML = `
+          <div class="sheet-backdrop" data-close-modal="backdrop">
+            <div class="sheet-panel">
+              <div class="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3"></div>
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-[18px] font-extrabold text-[#18181b]">⚖️ Topluluk &amp; Adalet Kuralları</h2>
+                <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#f4f4f5] border border-[#18181b]/15 flex items-center justify-center">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="space-y-2.5 text-[12.5px] text-[#18181b]">
+                <div class="card p-3"><strong>1. Yasaklı &amp; Tehlikeli Eşyalar:</strong> Silah, uyuşturucu, reçeteli ilaç, alkol/tütün, patlayıcı veya çalıntı eşya paylaşılamaz. Sistem önce uyarır; <strong>3. tekrarlanan denemede hesap askıya alınır</strong> ve incelemeye düşer.</div>
+                <div class="card p-3"><strong>2. Ev İçine Girmeme Kuralı:</strong> İlk buluşmalar daima aydınlık ve kamusal noktada yapılır; ev içine davet veya adres baskısı yasaktır.</div>
+                <div class="card p-3"><strong>3. Ön Ödeme / IBAN Yasağı:</strong> Var mı? ücretsiz mikro paylaşım ağıdır. Uygulama dışı kapora, havale veya IBAN talepleri uyarı verir ve şikâyet edilebilir.</div>
+                <div class="card p-3"><strong>4. Adil Puanlama:</strong> Yalnızca 4 haneli teslim/iade kodu doğrulanmış gerçek işlemler puanlanabilir; intikam veya sahte şikâyetlere karşı inceleme uygulanır.</div>
+                <div class="card p-3"><strong>5. İtiraz Hakkı:</strong> Hiçbir kullanıcı tek taraflı asılsız şikâyetle haksız cezalandırılmaz; kısıt durumunda her zaman itiraz / yeniden inceleme hakkı açıktır.</div>
+              </div>
+              <button type="button" data-close-modal="btn" class="btn-primary w-full py-3 text-[14px] mt-4">Anladım</button>
+            </div>
+          </div>
+        `;
+      } else if (activeModal.type === 'trustCard') {
         const st = getNeighborTrustStats(activeModal.name);
         root.innerHTML = `
           <div class="sheet-backdrop" data-close-modal="backdrop">
@@ -7180,6 +7269,17 @@
       const item = state.requests.find(r => r.id === id);
       if (!item || !text.trim()) return;
       item.messages = normalizeMessages(item.messages);
+      if (hasPaymentScamText(text)) {
+        item.messages.push({
+          sender: 'system',
+          text: '⚠️ Güvenlik uyarısı: Uygulama dışı IBAN / havale / kapora / ön ödeme göndermeyin. Var mı? ücretsiz paylaşım ağıdır.'
+        });
+        showToast('⚠️ Uygulama dışı ödeme / IBAN uyarısı eklendi.');
+        saveState();
+        saveRequestDb(item);
+        render();
+        return;
+      }
       if (hasRiskyText(text)) {
         item.messages.push({
           sender: 'system',
@@ -7675,6 +7775,9 @@
           e.preventDefault();
           const title = document.getElementById('new-title').value.trim();
           if (!title) return;
+          const noteCheckVal = (document.getElementById('new-note') && document.getElementById('new-note').value) || '';
+          const hitCreate = checkProhibitedContent(title + ' ' + noteCheckVal);
+          if (hitCreate) { handleProhibitedAttempt(title + ' ' + noteCheckVal, hitCreate); return; }
           const category = document.getElementById('new-category').value;
           const duration = document.getElementById('new-duration').value;
           const meetingPoint = document.getElementById('new-point').value;
@@ -7764,6 +7867,8 @@
           const t = document.getElementById('shelf-title-input').value.trim();
           const c = document.getElementById('shelf-cat-input').value;
           if (!t) return;
+          const hitShelf = checkProhibitedContent(t);
+          if (hitShelf) { handleProhibitedAttempt(t, hitShelf); return; }
           if (!Array.isArray(state.shelfItems)) state.shelfItems = [];
           const newShelfItem = {
             id: 'sh-' + Date.now(),
@@ -9854,6 +9959,14 @@
           showToast('Oturum kapatıldı');
           setTimeout(() => location.reload(), 450);
         }
+        return;
+      }
+      const rulesBtn = e.target && e.target.closest ? e.target.closest('[data-open-community-rules]') : null;
+      if (rulesBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        activeModal = { type: 'communityRules' };
+        renderModal();
         return;
       }
       const wnBtn = e.target && e.target.closest ? e.target.closest('[data-open-guide-whatsnew]') : null;
