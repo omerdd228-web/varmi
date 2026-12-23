@@ -3627,7 +3627,11 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v78)': "✨ What's New (v78)",
+      '✨ Bu Sürümde Ne Yeni? (v79)': "✨ What's New (v79)",
+      'Giriş kapısı önündeyim': "I'm at the entrance gate",
+      'Sağdaki banktayım': "I'm at the bench on the right",
+      "2 dk'ya oradayım": 'There in 2 mins',
+      '🔍 Ara': '🔍 Search',
       "Tüm Kategorilerde & 10 km'de Ara": "Search All Categories & 10 km",
       'Test Et ›': 'Test ›',
       'Aç ›': 'Open ›',
@@ -3746,7 +3750,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v78)', 'Var mı? complete feature guide (v78)'],
+      ['Var mı? güncel özellik rehberi (v79)', 'Var mı? complete feature guide (v79)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -4889,7 +4893,7 @@
                   ` : ''}
 
                   <div class="chip-scroll">
-                    ${['Kaçta uygunsun?', 'Aşağı iniyorum', "5 dk'ya oradayım", 'Teslim aldım, teşekkürler'].map(msg => `
+                    ${['Kaçta uygunsun?', 'Giriş kapısı önündeyim', 'Sağdaki banktayım', "2 dk'ya oradayım", 'Aşağı iniyorum', "5 dk'ya oradayım", 'Teslim aldım, teşekkürler'].map(msg => `
                       <button type="button" data-quick-msg="${escapeHtml(msg)}" data-msg-id="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-[#ece8df] text-[#1c2520] text-[11.5px] font-semibold flex-shrink-0">
                         ${escapeHtml(msg)}
                       </button>
@@ -4974,7 +4978,10 @@
                 </div>
                 <p class="text-[14px] font-semibold text-[#1c2520]">Aktif ödünç yok</p>
                 <p class="text-[12.5px] text-[#66706a] mt-1">Bir talebe "Bende var" dediğinde 10 dk check-in sayacı, yakınımla paylaş ve acil yardım kalkanı otomatik açılır.</p>
-                <button type="button" data-goto-home class="btn-primary mt-3.5 px-4 py-2 text-[12.5px]">Taleplere Dön</button>
+                <div class="mt-3.5 flex items-center justify-center gap-2 flex-wrap">
+                  <button type="button" data-loans-open-create="1" class="btn-primary px-4 py-2 text-[12.5px]">+ Eşya Sor</button>
+                  <button type="button" data-loans-goto-search="1" class="btn-soft px-4 py-2 text-[12.5px]">🔍 Ara</button>
+                </div>
               </div>
             `
           }
@@ -6197,7 +6204,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v78)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v79)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -6206,8 +6213,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v78)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Arama Yarıçapı Senkronu:</strong> <em>Ara</em> sekmesindeki mesafe çubuğu artık Ana Sayfayla aynı <em>100 m → … → 10 km</em> adımlarını ve canlı mesafe hesabını kullanıyor.<br/>• <strong>Sıfır Sonuçta Hızlı Genişletme:</strong> Arama boş döndüğünde tek dokunuşla <em>Tüm Kategorilerde &amp; 10 km'de Ara</em> butonu çıkar.</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v79)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Noktayı Tarif Et Çipleri:</strong> Eşleşme sohbetine adres vermeden buluşmayı kolaylaştıran <em>Giriş kapısı önündeyim / Sağdaki banktayım / 2 dk'ya oradayım</em> hızlı mesajları eklendi.<br/>• <strong>Ödünçler Boş Ekran Kısayolları:</strong> Aktif ödünç yokken doğrudan <em>+ Eşya Sor</em> ve <em>Ara</em> butonlarıyla tek dokunuşta başla.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -9614,6 +9621,23 @@
       }
     });
     document.addEventListener('click', (e) => {
+      const lnCreateBtn = e.target && e.target.closest ? e.target.closest('[data-loans-open-create]') : null;
+      if (lnCreateBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        activeModal = { type: 'create' };
+        renderModal();
+        return;
+      }
+      const lnSearchBtn = e.target && e.target.closest ? e.target.closest('[data-loans-goto-search]') : null;
+      if (lnSearchBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        state.activeTab = 'search';
+        saveState();
+        render();
+        return;
+      }
       const sResetAll = e.target && e.target.closest ? e.target.closest('#search-reset-all-btn') : null;
       if (sResetAll) {
         e.preventDefault();
