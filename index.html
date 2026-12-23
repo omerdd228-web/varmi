@@ -3627,7 +3627,8 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v77)': "✨ What's New (v77)",
+      '✨ Bu Sürümde Ne Yeni? (v78)': "✨ What's New (v78)",
+      "Tüm Kategorilerde & 10 km'de Ara": "Search All Categories & 10 km",
       'Test Et ›': 'Test ›',
       'Aç ›': 'Open ›',
       'Harita ›': 'Map ›',
@@ -3745,7 +3746,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v77)', 'Var mı? complete feature guide (v77)'],
+      ['Var mı? güncel özellik rehberi (v78)', 'Var mı? complete feature guide (v78)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -4519,7 +4520,7 @@
       const sCat = state.searchCategory || 'Tümü';
       const results = state.requests.filter(r => {
         if (r.status === 'done' || isBlocked(r.owner)) return false;
-        if (r.distance > state.searchRadius) return false;
+        if (state.searchRadius < 10000 && getRequestDistanceMeters(r) > state.searchRadius) return false;
         if (state.urgentOnly && !r.urgent) return false;
         if (state.searchPhotoOnly && !r.photoUrl) return false;
         if (sCat !== 'Tümü' && r.category !== sCat) return false;
@@ -4610,9 +4611,9 @@
         <div class="card p-3.5 mt-3 space-y-3">
           <div class="flex items-center justify-between text-[13px]">
             <span class="font-semibold text-[#1c2520]">Mesafe Sınırı</span>
-            <span class="font-bold text-[#2f6f4e]">${state.searchRadius} m</span>
+            <span class="font-bold text-[#2f6f4e]">${formatRadiusLabel(state.searchRadius)}</span>
           </div>
-          <input id="search-radius-slider" type="range" min="100" max="500" step="50" value="${state.searchRadius}" class="w-full" />
+          <input id="search-radius-slider" type="range" min="0" max="${RADIUS_STEPS.length - 1}" step="1" value="${Math.max(0, RADIUS_STEPS.indexOf(Number(state.searchRadius)) !== -1 ? RADIUS_STEPS.indexOf(Number(state.searchRadius)) : RADIUS_STEPS.findIndex(s => s >= Number(state.searchRadius || 500)))}" class="w-full" />
           <div class="flex items-center justify-between pt-1">
             <span class="text-[13px] font-semibold text-[#1c2520]">Sadece acil talepler</span>
             <button id="urgent-toggle-btn" type="button" class="w-11 h-6 rounded-full p-0.5 transition ${state.urgentOnly ? 'bg-[#c25b3f]' : 'bg-[#d5d1c8]'}">
@@ -4634,7 +4635,7 @@
               <button type="button" data-search-sort="nearest" class="px-2 py-0.5 rounded-full transition ${(state.searchSort || 'nearest') === 'nearest' ? 'bg-white text-[#18181b] shadow-sm' : 'text-[#66706a]'}">En Yakın</button>
               <button type="button" data-search-sort="newest" class="px-2 py-0.5 rounded-full transition ${state.searchSort === 'newest' ? 'bg-white text-[#18181b] shadow-sm' : 'text-[#66706a]'}">En Yeni</button>
             </div>
-            ${q || state.urgentOnly || state.searchRadius < 500
+            ${q || state.urgentOnly || state.searchPhotoOnly || sCat !== 'Tümü' || state.searchRadius < 10000
               ? `<button id="clear-search-btn" type="button" class="text-[12px] font-semibold text-[#2f6f4e]">Temizle</button>`
               : ''}
           </div>
@@ -4674,7 +4675,11 @@
           <div class="space-y-3">
             ${results.length > 0
               ? results.map(renderRequestCard).join('')
-              : `<div class="card p-6 text-center text-[13px] text-[#66706a]">Aramana uygun talep bulunamadı.</div>`
+              : `<div class="card p-6 text-center text-[13px] text-[#66706a]">
+                  <div class="font-bold text-[#18181b] mb-1">Aramana uygun talep bulunamadı.</div>
+                  <div class="text-[11.5px] text-[#71717a] mb-3">Filtreleri temizleyip tüm kategori ve 10 km çevrede arayabilirsin.</div>
+                  <button id="search-reset-all-btn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#18181b] text-[#f5b800] text-[12px] font-extrabold active:scale-95 transition">Tüm Kategorilerde &amp; 10 km'de Ara</button>
+                </div>`
             }
           </div>
         `}
@@ -6192,7 +6197,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v77)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v78)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -6201,8 +6206,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v77)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Harita Konum Butonu Düzeltmesi:</strong> Harita kaydırılırken konum sıfırlama butonunun alt menüdeki <em>Profil</em> yazısının üstüne binmesi tamamen giderildi.<br/>• <strong>Aramada Hızlı Sıralama:</strong> Ara sekmesinde <em>En Yakın / En Yeni</em> sıralama çipleri eklendi.<br/>• <strong>Profilde Acil Kişi Test Durumu:</strong> <em>Profil → Ayarlar</em>'da acil durum kişisinin test durumu tek bakışta görünür ve tek dokunuşla açılır.</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v78)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Arama Yarıçapı Senkronu:</strong> <em>Ara</em> sekmesindeki mesafe çubuğu artık Ana Sayfayla aynı <em>100 m → … → 10 km</em> adımlarını ve canlı mesafe hesabını kullanıyor.<br/>• <strong>Sıfır Sonuçta Hızlı Genişletme:</strong> Arama boş döndüğünde tek dokunuşla <em>Tüm Kategorilerde &amp; 10 km'de Ara</em> butonu çıkar.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -7740,7 +7745,7 @@
       const slider = document.getElementById('search-radius-slider');
       if (slider) {
         slider.addEventListener('input', (e) => {
-          state.searchRadius = Number(e.target.value);
+          state.searchRadius = RADIUS_STEPS[Number(e.target.value)] || 1000;
           render();
         });
       }
@@ -9609,6 +9614,19 @@
       }
     });
     document.addEventListener('click', (e) => {
+      const sResetAll = e.target && e.target.closest ? e.target.closest('#search-reset-all-btn') : null;
+      if (sResetAll) {
+        e.preventDefault();
+        e.stopPropagation();
+        state.searchCategory = 'Tümü';
+        state.urgentOnly = false;
+        state.searchPhotoOnly = false;
+        state.searchRadius = 10000;
+        saveState();
+        render();
+        showToast('Tüm kategoriler ve 10 km çevrede aranıyor');
+        return;
+      }
       const sSortBtn = e.target && e.target.closest ? e.target.closest('[data-search-sort]') : null;
       if (sSortBtn) {
         e.preventDefault();
