@@ -1073,6 +1073,7 @@
 
     async function loadUserProfile(user) {
       if (!sbClient || !user) return;
+      loadServerStanding(user).catch(() => {});
       try {
         const { data, error } = await sbClient
           .from('profiles')
@@ -1969,6 +1970,34 @@
     }
 
     function getAccountStanding() {
+      if (serverStanding) {
+        if (serverStanding.permanently_banned) {
+          return {
+            level: 'suspended',
+            strikes: Math.max(7, Number(serverStanding.unique_reporters || 7)),
+            label: 'Kalıcı Engellendi',
+            reason: 'Tekrarlayan ihlaller veya yasaklı içerik nedeniyle hesabın sunucu tarafından kalıcı olarak engellendi.',
+            canAct: false,
+            canHighValue: false
+          };
+        }
+        if (serverStanding.suspended_until) {
+          const untilMs = Date.parse(serverStanding.suspended_until);
+          if (!isNaN(untilMs) && untilMs > Date.now()) {
+            const dt = new Date(untilMs);
+            const pad = (n) => String(n).padStart(2, '0');
+            const labelDt = `${pad(dt.getDate())}.${pad(dt.getMonth() + 1)} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+            return {
+              level: 'suspended',
+              strikes: Math.max(3, Number(serverStanding.unique_reporters || 3)),
+              label: 'Hesap Askıda',
+              reason: `Güvenlik ve adalet kuralları nedeniyle hesabın ${labelDt} tarihine kadar otomatik askıya alındı.`,
+              canAct: false,
+              canHighValue: false
+            };
+          }
+        }
+      }
       const stats = getAutoViolationStats();
       const s = stats.effective;
       const bannedByDevice = isDeviceBanned();
@@ -3630,13 +3659,13 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v84)': "✨ What's New (v84)",
+      '✨ Bu Sürümde Ne Yeni? (v85)': "✨ What's New (v85)",
       'Topluluk & Adalet Kuralları': 'Community & Fairness Rules',
       'Oku ›': 'Read ›',
       '🔒 Tüm Cihazlardan Çıkış Yap': '🔒 Sign Out From All Devices',
       "Apartman'a geç ›": 'Switch to Building ›',
       'Filtreleri Sıfırla': 'Reset Filters',
-      'Var mı? v84 · Yenilikler': "Var mı? v84 · What's New",
+      'Var mı? v85 · Yenilikler': "Var mı? v85 · What's New",
       'Gör ›': 'View ›',
       'Giriş kapısı önündeyim': "I'm at the entrance gate",
       'Sağdaki banktayım': "I'm at the bench on the right",
@@ -3757,7 +3786,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v84)', 'Var mı? complete feature guide (v84)'],
+      ['Var mı? güncel özellik rehberi (v85)', 'Var mı? complete feature guide (v85)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -4490,6 +4519,63 @@
       }
       showToast('⚠️ Yasaklı/riskli içerik engellendi (' + strikes + '/3 uyarı). 3. denemede hesap askıya alınır.');
     }
+    let serverStanding = null;
+    async function loadServerStanding(user) {
+      if (!sbClient || !user) return;
+      try {
+        const { data, error } = await sbClient
+          .from('user_standing')
+          .select('user_id, unique_reporters, suspended_until, permanently_banned')
+          .eq('user_id', String(user.id))
+          .maybeSingle();
+        if (!error && data) {
+          serverStanding = data;
+          render();
+        }
+      } catch (e) {}
+    }
+
+    const CREATE_RATE_KEY = 'varmi_create_rate_v1';
+    function checkCreateRateLimit() {
+      const now = Date.now();
+      const windowMs = 10 * 60 * 1000;
+      let stamps = [];
+      try {
+        const raw = JSON.parse(localStorage.getItem(CREATE_RATE_KEY) || '[]');
+        stamps = Array.isArray(raw) ? raw.filter(t => typeof t === 'number' && now - t < windowMs) : [];
+      } catch (e) { stamps = []; }
+      if (stamps.length >= 3) {
+        const oldest = Math.min(...stamps);
+        const waitMin = Math.max(1, Math.ceil((windowMs - (now - oldest)) / 60000));
+        showToast('Çok hızlı talep açılıyor. Güvenlik için ' + waitMin + ' dk bekle.');
+        return false;
+      }
+      return true;
+    }
+    function recordCreateRateStamp() {
+      const now = Date.now();
+      const windowMs = 10 * 60 * 1000;
+      let stamps = [];
+      try {
+        const raw = JSON.parse(localStorage.getItem(CREATE_RATE_KEY) || '[]');
+        stamps = Array.isArray(raw) ? raw.filter(t => typeof t === 'number' && now - t < windowMs) : [];
+      } catch (e) { stamps = []; }
+      stamps.push(now);
+      try { localStorage.setItem(CREATE_RATE_KEY, JSON.stringify(stamps)); } catch (e) {}
+    }
+
+    function hasSuspiciousLinkText(text) {
+      const s = String(text || '').toLowerCase();
+      if (/\b(bit\.ly|tinyurl\.com|t\.me|linktr\.ee|cutt\.ly|is\.gd|rb\.gy|shorturl\.at|goo\.gl)\b/i.test(s)) return true;
+      const urls = s.match(/https?:\/\/[^\s]+/gi) || [];
+      for (const u of urls) {
+        if (!u.includes('omerdd228-web.github.io') && !u.includes('maps.google.com') && !u.includes('google.com/maps')) {
+          return true;
+        }
+      }
+      return false;
+    }
+
     function hasPaymentScamText(text) {
       const s = String(text || '').toLowerCase();
       if (/\btr\s?\d{2}[\d\s]{14,}\b/i.test(s)) return true;
@@ -5923,7 +6009,7 @@
         <button type="button" data-open-guide-whatsnew="1" class="card w-full mt-2 px-4 py-3 flex items-center justify-between text-left active:scale-[0.99] transition">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-2 h-2 rounded-full bg-[#f5b800] flex-shrink-0"></span>
-            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Var mı? v84 · Yenilikler</span>
+            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Var mı? v85 · Yenilikler</span>
           </div>
           <span class="text-[11.5px] font-bold text-[#71717a] flex-shrink-0">Gör ›</span>
         </button>
@@ -6471,7 +6557,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v84)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v85)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -6480,8 +6566,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v84)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Yasaklı İçerik Kalkanı (3 Kademeli):</strong> Yasa dışı/tehlikeli içerikler yayınlanmadan engellenir (masum mutfak eşyaları korunur); <strong>3. tekrarlanan denemede</strong> hesap otomatik askıya alınır ve incelemeye düşer.<br/>• <strong>IBAN / Kapora Uyarı Kalkanı:</strong> Sohbette uygulama dışı ödeme/IBAN ifadeleri geçince anında güvenlik uyarısı verilir.<br/>• <strong>Topluluk &amp; Adalet Kuralları:</strong> <em>Profil → Ayarlar</em> altına sade 5 maddelik kurallar ekranı eklendi.</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v85)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Sunucu Engel Senkronu:</strong> Askı veya kalıcı engel durumu doğrudan <em>user_standing</em> tablosundan okunur; başka cihazdan girilse bile kilit uygulanır.<br/>• <strong>Spam / Bot Hız Limiti:</strong> 10 dakika içinde en fazla 3 yeni talep açılabilir.<br/>• <strong>Oltalama Link Kalkanı:</strong> Sohbette kısaltılmış veya bilinmeyen dış linklere otomatik güvenlik uyarısı düşer.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -7269,6 +7355,17 @@
       const item = state.requests.find(r => r.id === id);
       if (!item || !text.trim()) return;
       item.messages = normalizeMessages(item.messages);
+      if (hasSuspiciousLinkText(text)) {
+        item.messages.push({
+          sender: 'system',
+          text: '⚠️ Güvenlik uyarısı: Bilinmeyen veya kısaltılmış bağlantılara tıklamayın; şifre veya kart bilgisi girmeyin.'
+        });
+        showToast('⚠️ Şüpheli bağlantı uyarısı eklendi.');
+        saveState();
+        saveRequestDb(item);
+        render();
+        return;
+      }
       if (hasPaymentScamText(text)) {
         item.messages.push({
           sender: 'system',
@@ -7776,8 +7873,14 @@
           const title = document.getElementById('new-title').value.trim();
           if (!title) return;
           const noteCheckVal = (document.getElementById('new-note') && document.getElementById('new-note').value) || '';
+          if (!getAccountStanding().canAct) {
+            showToast(getAccountStanding().reason || 'Hesabın şu an işlem yapamıyor.');
+            return;
+          }
+          if (!checkCreateRateLimit()) return;
           const hitCreate = checkProhibitedContent(title + ' ' + noteCheckVal);
           if (hitCreate) { handleProhibitedAttempt(title + ' ' + noteCheckVal, hitCreate); return; }
+          recordCreateRateStamp();
           const category = document.getElementById('new-category').value;
           const duration = document.getElementById('new-duration').value;
           const meetingPoint = document.getElementById('new-point').value;
@@ -8554,6 +8657,11 @@
       const delAccBtn = document.getElementById('delete-account-btn');
       if (delAccBtn) {
         delAccBtn.addEventListener('click', async () => {
+          const stNow = getAccountStanding();
+          if (!stNow.canAct && serverStanding) {
+            showToast('Askıdaki veya engelli hesaplar güvenlik gereği silinerek sıfırlanamaz.');
+            return;
+          }
           const ok = window.confirm('Tüm taleplerin, raf eşyaların ve profil verilerin silinip çıkış yapılacak. Emin misin?');
           if (!ok) return;
           if (sbClient && currentUser) {
