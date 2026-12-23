@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com https://bdvtyaimrpjgseymcdtb.supabase.co https://api.qrserver.com https://unpkg.com; connect-src 'self' https://bdvtyaimrpjgseymcdtb.supabase.co wss://bdvtyaimrpjgseymcdtb.supabase.co https://api.open-meteo.com https://unpkg.com https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com https://bdvtyaimrpjgseymcdtb.supabase.co https://unpkg.com; connect-src 'self' https://bdvtyaimrpjgseymcdtb.supabase.co wss://bdvtyaimrpjgseymcdtb.supabase.co https://api.open-meteo.com https://unpkg.com https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self';" />
   <meta name="theme-color" content="#1d392d" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -3169,7 +3169,7 @@
       const groupName = circleId === 'arkadas'
         ? (state.lang === 'en' ? 'Friends Circle' : 'Arkadaşlar Grubu')
         : (state.lang === 'en' ? 'Building Group' : 'Apartman Grubu');
-      const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=10&data=' + encodeURIComponent('https://omerdd228-web.github.io/varmi/?group=' + code);
+      const qrUrl = generateLocalQrDataUrl('https://omerdd228-web.github.io/varmi/?group=' + code, 360);
       const canvas = document.createElement('canvas');
       canvas.width = 900;
       canvas.height = 1140;
@@ -3630,10 +3630,11 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v82)': "✨ What's New (v82)",
+      '✨ Bu Sürümde Ne Yeni? (v83)': "✨ What's New (v83)",
+      '🔒 Tüm Cihazlardan Çıkış Yap': '🔒 Sign Out From All Devices',
       "Apartman'a geç ›": 'Switch to Building ›',
       'Filtreleri Sıfırla': 'Reset Filters',
-      'Var mı? v82 · Yenilikler': "Var mı? v82 · What's New",
+      'Var mı? v83 · Yenilikler': "Var mı? v83 · What's New",
       'Gör ›': 'View ›',
       'Giriş kapısı önündeyim': "I'm at the entrance gate",
       'Sağdaki banktayım': "I'm at the bench on the right",
@@ -3754,7 +3755,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v82)', 'Var mı? complete feature guide (v82)'],
+      ['Var mı? güncel özellik rehberi (v83)', 'Var mı? complete feature guide (v83)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -4302,7 +4303,141 @@
       return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#f4f4f5] text-[#18181b] border border-[#18181b]/15">${icon} ${escapeHtml(val)}</span>`;
     }
 
-        function sanitizeHttpUrl(raw) {
+        // Compact pure-JS Offline QR Code Generator (Byte Mode, EC Level L, Versions 1..5)
+    // Zero external network calls - PINs and invite codes never leave the device.
+    function varmiQrMatrix(text) {
+      const bytes = Array.from(new TextEncoder().encode(String(text || '')));
+      const VERS = [
+        null,
+        [19, 7, 21, []],
+        [34, 10, 25, [6, 18]],
+        [55, 15, 29, [6, 22]],
+        [80, 20, 33, [6, 26]],
+        [108, 26, 37, [6, 30]]
+      ];
+      let ver = 1;
+      while (ver <= 5 && bytes.length + 2 > VERS[ver][0]) ver++;
+      if (ver > 5) return [];
+      const [dataCW, ecCW, N, align] = VERS[ver];
+      const EXP = new Array(512), LOG = new Array(256);
+      let x = 1;
+      for (let i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; }
+      for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+      const gmul = (a, b) => (a && b) ? EXP[LOG[a] + LOG[b]] : 0;
+      const rsGenPoly = (deg) => {
+        let p = [1];
+        for (let i = 0; i < deg; i++) {
+          const q = new Array(p.length + 1).fill(0);
+          for (let j = 0; j < p.length; j++) { q[j] ^= p[j]; q[j + 1] ^= gmul(p[j], EXP[i]); }
+          p = q;
+        }
+        return p;
+      };
+      const rsEncode = (data, ecLen) => {
+        const gen = rsGenPoly(ecLen);
+        const res = data.concat(new Array(ecLen).fill(0));
+        for (let i = 0; i < data.length; i++) {
+          const coef = res[i];
+          if (!coef) continue;
+          for (let j = 1; j < gen.length; j++) res[i + j] ^= gmul(gen[j], coef);
+        }
+        return res.slice(data.length);
+      };
+      const bits = [];
+      const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+      pushBits(0b0100, 4);
+      pushBits(bytes.length, 8);
+      bytes.forEach(b => pushBits(b, 8));
+      pushBits(0, Math.min(4, dataCW * 8 - bits.length));
+      while (bits.length % 8) bits.push(0);
+      const data = [];
+      for (let i = 0; i < bits.length; i += 8) {
+        let b = 0;
+        for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+        data.push(b);
+      }
+      const pads = [0xec, 0x11];
+      let pi = 0;
+      while (data.length < dataCW) data.push(pads[pi++ % 2]);
+      const allCW = data.concat(rsEncode(data, ecCW));
+      const mat = Array.from({ length: N }, () => new Array(N).fill(-1));
+      const isFunc = Array.from({ length: N }, () => new Array(N).fill(false));
+      const setM = (r, c, v, fn = true) => { mat[r][c] = v ? 1 : 0; if (fn) isFunc[r][c] = true; };
+      const drawFinder = (r, c) => {
+        for (let dr = -1; dr <= 7; dr++) {
+          for (let dc = -1; dc <= 7; dc++) {
+            const rr = r + dr, cc = c + dc;
+            if (rr < 0 || rr >= N || cc < 0 || cc >= N) continue;
+            const on = (dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6) &&
+              (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
+            setM(rr, cc, on, true);
+          }
+        }
+      };
+      drawFinder(0, 0); drawFinder(0, N - 7); drawFinder(N - 7, 0);
+      for (let i = 8; i < N - 8; i++) { setM(6, i, i % 2 === 0, true); setM(i, 6, i % 2 === 0, true); }
+      if (align.length >= 2) {
+        const ar = align[align.length - 1], ac = align[align.length - 1];
+        for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) setM(ar + dr, ac + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1, true);
+      }
+      setM(N - 8, 8, 1, true);
+      for (let i = 0; i < 9; i++) { if (i !== 6) { isFunc[8][i] = true; isFunc[i][8] = true; } }
+      for (let i = 0; i < 8; i++) { isFunc[8][N - 1 - i] = true; isFunc[N - 1 - i][8] = true; }
+      let bitIdx = 0, upward = true;
+      const totalBits = allCW.length * 8;
+      for (let right = N - 1; right >= 1; right -= 2) {
+        if (right === 6) right = 5;
+        for (let step = 0; step < N; step++) {
+          const r = upward ? (N - 1 - step) : step;
+          for (let j = 0; j < 2; j++) {
+            const c = right - j;
+            if (isFunc[r][c]) continue;
+            let bit = 0;
+            if (bitIdx < totalBits) { bit = (allCW[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1; bitIdx++; }
+            mat[r][c] = bit;
+          }
+        }
+        upward = !upward;
+      }
+      const mask = 0;
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!isFunc[r][c] && ((r + c) % 2 === 0)) mat[r][c] ^= 1;
+      const data5 = (0b01 << 3) | mask;
+      let d = data5 << 10;
+      const poly = 0b10100110111;
+      for (let i = 14; i >= 10; i--) if ((d >> i) & 1) d ^= poly << (i - 10);
+      const fb = ((data5 << 10) | d) ^ 0x5412;
+      const fbit = (i) => (fb >> i) & 1;
+      for (let i = 0; i <= 5; i++) mat[8][i] = fbit(14 - i);
+      mat[8][7] = fbit(8); mat[8][8] = fbit(7); mat[7][8] = fbit(6);
+      for (let i = 0; i <= 5; i++) mat[5 - i][8] = fbit(i);
+      for (let i = 0; i <= 6; i++) mat[N - 1 - i][8] = fbit(14 - i);
+      for (let i = 0; i <= 7; i++) mat[8][N - 8 + i] = fbit(7 - i);
+      return mat;
+    }
+    function generateLocalQrDataUrl(text, size = 240) {
+      const mat = varmiQrMatrix(text);
+      if (!mat.length) return '';
+      const n = mat.length;
+      const margin = 3;
+      const total = n + margin * 2;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = '#18181b';
+      const cell = size / total;
+      for (let r = 0; r < n; r++) {
+        for (let col = 0; col < n; col++) {
+          if (mat[r][col] === 1) {
+            ctx.fillRect(Math.floor((col + margin) * cell), Math.floor((r + margin) * cell), Math.ceil(cell), Math.ceil(cell));
+          }
+        }
+      }
+      return c.toDataURL('image/png');
+    }
+
+    function sanitizeHttpUrl(raw) {
       try {
         const u = new URL(String(raw || '').trim());
         if (u.protocol === 'https:' || u.protocol === 'http:') return u.href;
@@ -5721,12 +5856,16 @@
         <button type="button" data-open-guide-whatsnew="1" class="card w-full mt-3 px-4 py-3 flex items-center justify-between text-left active:scale-[0.99] transition">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-2 h-2 rounded-full bg-[#f5b800] flex-shrink-0"></span>
-            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Var mı? v82 · Yenilikler</span>
+            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Var mı? v83 · Yenilikler</span>
           </div>
           <span class="text-[11.5px] font-bold text-[#71717a] flex-shrink-0">Gör ›</span>
         </button>
 
-        <button id="delete-account-btn" type="button" class="w-full mt-4 py-2.5 text-[12px] font-semibold text-[#b42318]/80 hover:text-[#b42318] transition">
+        <button id="global-signout-btn" type="button" class="w-full mt-3 py-2.5 rounded-xl bg-[#f4f4f5] border border-[#18181b]/15 text-[12px] font-bold text-[#18181b] active:scale-[0.99] transition">
+          🔒 Tüm Cihazlardan Çıkış Yap
+        </button>
+
+        <button id="delete-account-btn" type="button" class="w-full mt-2 py-2.5 text-[12px] font-semibold text-[#b42318]/80 hover:text-[#b42318] transition">
           Hesabımı ve Verilerimi Kalıcı Sil
         </button>
 
@@ -6064,7 +6203,7 @@
       } else if (activeModal.type === 'groupInviteQr') {
         const cid = activeModal.circleId || state.activeCircle || 'apartman';
         const code = activeModal.code || getMyGroupCode(cid);
-        const qrImgUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=10&data=' + encodeURIComponent('https://omerdd228-web.github.io/varmi/?group=' + code);
+        const qrImgUrl = generateLocalQrDataUrl('https://omerdd228-web.github.io/varmi/?group=' + code, 240);
         const gLabel = cid === 'arkadas' ? 'Arkadaşlar Grubu' : 'Apartman Grubu';
         root.innerHTML = `
           <div class="sheet-backdrop" data-close-modal="backdrop">
@@ -6177,7 +6316,7 @@
       } else if (activeModal.type === 'pinQr') {
         const pin = activeModal.pin || '';
         const qTitle = activeModal.title || 'Teslim Kodu';
-        const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=' + encodeURIComponent('VARMI-PIN:' + pin);
+        const qrUrl = generateLocalQrDataUrl('VARMI-PIN:' + pin, 220);
         root.innerHTML = `
           <div class="sheet-backdrop" data-close-modal="backdrop">
             <div class="sheet-panel text-center">
@@ -6265,7 +6404,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v82)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v83)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -6274,8 +6413,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v82)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Güvenlik Sertleştirmesi:</strong> Dış bağlantılara protokol kalkanı (<em>http/https</em>) ve tarayıcı <em>CSP</em> güvenlik politikası eklendi.<br/>• <strong>PIN Kilit Koruması:</strong> Varsayılan sabit kodlar kaldırıldı; teslim ve iade kodlarında <strong>3 hatalı denemede 60 sn kilit</strong> devreye girer.<br/>• <strong>Gece Kısayolu:</strong> Gece kısıtlamasında güvendiğin iç çevre için <em>Apartman'a geç ›</em> butonu eklendi.</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v83)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Cihaz İçi (Offline) QR Üretimi:</strong> Teslim, iade ve grup davet QR kodları artık hiçbir dış sunucuya gönderilmeden doğrudan telefonun içinde üretilir (<em>api.qrserver.com</em> tamamen kaldırıldı).<br/>• <strong>Tüm Cihazlardan Çıkış:</strong> <em>Profil → Ayarlar</em> içine tek dokunuşla tüm aktif oturumları kapatan güvenlik butonu eklendi.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -9694,6 +9833,29 @@
       }
     });
     document.addEventListener('click', (e) => {
+      const gSignoutBtn = e.target && e.target.closest ? e.target.closest('#global-signout-btn') : null;
+      if (gSignoutBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!confirm('Bu telefon dahil açık olan tüm cihazlardaki oturumun kapatılsın mı?')) return;
+        try {
+          localStorage.removeItem('varmi_pin_guard_v1');
+          localStorage.removeItem('varmi_available_until_v1');
+        } catch (err) {}
+        if (typeof sbClient !== 'undefined' && sbClient && sbClient.auth) {
+          Promise.resolve(sbClient.auth.signOut({ scope: 'global' }))
+            .catch(() => sbClient.auth.signOut())
+            .finally(() => {
+              currentUser = null;
+              showToast('Tüm cihazlardan çıkış yapıldı');
+              setTimeout(() => location.reload(), 450);
+            });
+        } else {
+          showToast('Oturum kapatıldı');
+          setTimeout(() => location.reload(), 450);
+        }
+        return;
+      }
       const wnBtn = e.target && e.target.closest ? e.target.closest('[data-open-guide-whatsnew]') : null;
       if (wnBtn) {
         e.preventDefault();
