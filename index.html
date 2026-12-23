@@ -661,7 +661,10 @@
       background: #f5b800 !important;
     }
 
-    /* === Var mı? v68 Fixes: Modal Bottom Gap, Floating Nav Bleed & Locked CTA Contrast === */
+    /* === Var mı? v68+ Fixes: Nav Stacking, Modal Bottom Gap, Floating Nav Bleed === */
+    .nav-bar {
+      z-index: 1200 !important;
+    }
     body.modal-open {
       overflow: hidden !important;
       touch-action: none;
@@ -3624,7 +3627,9 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v76)': "✨ What's New (v76)",
+      '✨ Bu Sürümde Ne Yeni? (v77)': "✨ What's New (v77)",
+      'Test Et ›': 'Test ›',
+      'Aç ›': 'Open ›',
       'Harita ›': 'Map ›',
       'Çantaya sığar': 'Fits in bag',
       'Elde taşınır': 'Carry by hand',
@@ -3740,7 +3745,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v76)', 'Var mı? complete feature guide (v76)'],
+      ['Var mı? güncel özellik rehberi (v77)', 'Var mı? complete feature guide (v77)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -4460,7 +4465,7 @@
 
         ${state.homeView === 'map' ? `
           <div class="card overflow-hidden border border-black/10 mt-1">
-            <div style="position:relative;height:360px;width:100%;">
+            <div style="position:relative;height:360px;width:100%;isolation:isolate;z-index:1;overflow:hidden;">
               <div id="home-leaflet-map" style="height:360px;width:100%;position:relative;z-index:1;isolation:isolate;"></div>
               ${state.activeCircle === 'mahalle' && filtered.length === 0 && outsideRadiusCount > 0 && state.radius < 10000 ? `
                 <button type="button" data-map-smart-expand="1" style="position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:520;max-width:calc(100% - 28px);" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#18181b] text-[#f5b800] border border-[#f5b800] shadow-md text-[11.5px] font-extrabold whitespace-nowrap active:scale-95 transition">
@@ -4521,6 +4526,10 @@
         if (q && !(`${r.title} ${r.category} ${r.meetingPoint} ${r.note} ${r.circle}`.toLowerCase().includes(q))) return false;
         return true;
       });
+      const sSort = state.searchSort || 'nearest';
+      if (sSort === 'nearest') {
+        results.sort((a, b) => getRequestDistanceMeters(a) - getRequestDistanceMeters(b));
+      }
 
       return `
         <header class="pt-2 pb-2.5">
@@ -4618,12 +4627,17 @@
           </div>
         </div>
 
-        <div class="flex items-center justify-between mt-4 mb-2">
+        <div class="flex items-center justify-between gap-2 mt-4 mb-2">
           <span class="text-[12.5px] font-semibold text-[#66706a]">${results.length} sonuç</span>
-          ${q || state.urgentOnly || state.searchRadius < 500
-            ? `<button id="clear-search-btn" type="button" class="text-[12px] font-semibold text-[#2f6f4e]">Temizle</button>`
-            : ''
-          }
+          <div class="flex items-center gap-1.5">
+            <div class="inline-flex items-center p-0.5 rounded-full bg-[#ece8df] text-[10.5px] font-bold">
+              <button type="button" data-search-sort="nearest" class="px-2 py-0.5 rounded-full transition ${(state.searchSort || 'nearest') === 'nearest' ? 'bg-white text-[#18181b] shadow-sm' : 'text-[#66706a]'}">En Yakın</button>
+              <button type="button" data-search-sort="newest" class="px-2 py-0.5 rounded-full transition ${state.searchSort === 'newest' ? 'bg-white text-[#18181b] shadow-sm' : 'text-[#66706a]'}">En Yeni</button>
+            </div>
+            ${q || state.urgentOnly || state.searchRadius < 500
+              ? `<button id="clear-search-btn" type="button" class="text-[12px] font-semibold text-[#2f6f4e]">Temizle</button>`
+              : ''}
+          </div>
         </div>
 
         ${state.searchMode === 'shelf' ? `
@@ -5514,7 +5528,25 @@
         ` : ''}
 
         ${(state.profileTab || 'overview') === 'settings' ? `
-
+        ${(() => {
+          const rawEmgSet = String((state.profile && state.profile.emergencyContact) || localStorage.getItem('varmi_emg_contact_v1') || '').trim();
+          const verSet = rawEmgSet ? getEmgVerifiedInfo(rawEmgSet) : null;
+          return `
+            <button type="button" data-open-sos-direct="1" class="card w-full p-3.5 mt-4 mb-1 flex items-center justify-between gap-2.5 text-left active:scale-[0.99] transition">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[13px] font-extrabold text-[#18181b]">Acil Durum Kişisi</span>
+                  ${rawEmgSet ? (verSet
+                    ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#e6f0ea] text-[#1f4d35]">✓ Test Edildi</span>`
+                    : `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#fff6d6] text-[#92400e] border border-[#f5b800]/50">⚠ Test edilmedi</span>`
+                  ) : `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#fef3f2] text-[#b42318]">Eksik</span>`}
+                </div>
+                <div class="text-[11.5px] text-[#52525b] truncate mt-0.5">${rawEmgSet ? escapeHtml(rawEmgSet) : 'Hemen bir yakınını ekle ve test et'}</div>
+              </div>
+              <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#18181b] text-[#f5b800] flex-shrink-0">${rawEmgSet && !verSet ? 'Test Et ›' : 'Aç ›'}</span>
+            </button>
+          `;
+        })()}
         <div class="mt-2 space-y-2">
 
 <div class="card p-3.5 mt-3 flex items-center justify-between gap-2.5">
@@ -6160,7 +6192,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v76)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v77)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -6169,8 +6201,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v76)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Harita Altı Yarıçap Etiketi:</strong> Haritanın alt satırında hangi çevre mesafesine baktığın (<em>500 m çevresi · X açık talep</em>) sürekli görünür.<br/>• <strong>Eksiksiz Taslak Kaydı:</strong> <em>+ Eşya Sor</em> taslağı artık seçtiğin <em>Boyut / Taşıma</em> etiketini de kaydedip geri yükler.</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v77)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Harita Konum Butonu Düzeltmesi:</strong> Harita kaydırılırken konum sıfırlama butonunun alt menüdeki <em>Profil</em> yazısının üstüne binmesi tamamen giderildi.<br/>• <strong>Aramada Hızlı Sıralama:</strong> Ara sekmesinde <em>En Yakın / En Yeni</em> sıralama çipleri eklendi.<br/>• <strong>Profilde Acil Kişi Test Durumu:</strong> <em>Profil → Ayarlar</em>'da acil durum kişisinin test durumu tek bakışta görünür ve tek dokunuşla açılır.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -9577,6 +9609,23 @@
       }
     });
     document.addEventListener('click', (e) => {
+      const sSortBtn = e.target && e.target.closest ? e.target.closest('[data-search-sort]') : null;
+      if (sSortBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        state.searchSort = sSortBtn.getAttribute('data-search-sort') || 'nearest';
+        saveState();
+        render();
+        return;
+      }
+      const openSosDirect = e.target && e.target.closest ? e.target.closest('[data-open-sos-direct]') : null;
+      if (openSosDirect) {
+        e.preventDefault();
+        e.stopPropagation();
+        activeModal = { type: 'sos', id: null };
+        renderModal();
+        return;
+      }
       const smartExpBtn = e.target && e.target.closest ? e.target.closest('[data-map-smart-expand]') : null;
       if (smartExpBtn) {
         e.preventDefault();
