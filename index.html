@@ -1590,6 +1590,7 @@
       'Köşe Market Önü',
       'Eczane Önü',
       'Kafe Girişi',
+      'Ana Park Girişi',
       'Ana Cadde Emanet Dolabı'
     ];
     const PRIVATE_MEETING_POINTS = ['Apartman Kapısı', 'Site Güvenlik', 'Köşe Market Önü'];
@@ -3659,13 +3660,13 @@
       'Temizle': 'Clear',
       '2 Saat Sessize Al': 'Mute 2 Hours',
       'Sesi Aç': 'Unmute',
-      '✨ Bu Sürümde Ne Yeni? (v86)': "✨ What's New (v86)",
+      '✨ Bu Sürümde Ne Yeni? (v87)': "✨ What's New (v87)",
       'Topluluk & Adalet Kuralları': 'Community & Fairness Rules',
       'Oku ›': 'Read ›',
       '🔒 Tüm Cihazlardan Çıkış Yap': '🔒 Sign Out From All Devices',
       "Apartman'a geç ›": 'Switch to Building ›',
       'Filtreleri Sıfırla': 'Reset Filters',
-      'Var mı? v86 · Yenilikler': "Var mı? v86 · What's New",
+      'Var mı? v87 · Yenilikler': "Var mı? v87 · What's New",
       'Gör ›': 'View ›',
       'Giriş kapısı önündeyim': "I'm at the entrance gate",
       'Sağdaki banktayım': "I'm at the bench on the right",
@@ -3687,6 +3688,11 @@
       '✓ Güvendeyim işaretlendi': '✓ Marked as safe',
       '✓ Güvendeyim': '✓ I am safe',
       'Acil Yardım': 'Emergency Help',
+      'İstersen ayrılış kontrol sayacı başlat:': 'Optional departure check-in timer:',
+      '✓ Ayrıldım': '✓ Left safely',
+      '⏱ 15 dk': '⏱ 15 min',
+      'Canlı Kamera ile Fotoğraf Çek': 'Take Live Camera Photo',
+      'Canlı çekim: Eşyanın yanında elin veya kısa not görünsün': 'Live capture: Include your hand or a quick note beside the item',
       'Kamusal ve kalabalık nokta seçildi': 'Public and busy spot selected',
       'Ortam aydınlık / görüş açık': 'Well-lit / clear visibility',
       'Zaman damgalı teslim fotoğrafı hazır': 'Timestamped handover photo ready',
@@ -3791,7 +3797,7 @@
       ['İşimi halledip hemen bırakırım.', "I'll finish quickly and return it right away."],
       ['Örn: Yıldız uçlu, şarjı dolu, temiz durumda...', 'e.g., Phillips head, charged, clean condition...'],
       ['Matkap, şarj, merdiven, çadır...', 'Drill, charger, ladder, tent...'],
-      ['Var mı? güncel özellik rehberi (v86)', 'Var mı? complete feature guide (v86)'],
+      ['Var mı? güncel özellik rehberi (v87)', 'Var mı? complete feature guide (v87)'],
       ['1. Eşya Sor & Hızlı Şablonlar', '1. Ask Item & Quick Templates'],
       ['2. Çift Taraflı Zorunlu Fotoğraf & Büyütme', '2. Two-Way Mandatory Photos & Zoom'],
       ['3. Konum Gizliliği & Otomatik Gece Modu (22:00–09:00)', '3. Location Privacy & Auto Night Mode (22:00–09:00)'],
@@ -4289,19 +4295,35 @@
       const otherStats = otherName ? getNeighborTrustStats(otherName) : null;
       const isFreshNeighbor = Boolean(otherStats && otherStats.doneCount === 0);
       const okMarked = isCheckinOk(item.id);
+      const timerEnd = getSafetyTimer(item.id);
+      const timerActive = timerEnd > Date.now();
+      const safeSpot = isSafeMeetingPoint(item.meetingPoint);
       return `
+        ${safeSpot ? `
+        <div class="rounded-xl px-3 py-1.5 mb-2 bg-[#e6f0ea] border border-[#2f6f4e]/25 text-[#1f4d35] text-[11px] font-bold flex items-center gap-1.5">
+          <span>🛡️ Güvenli Nokta:</span>
+          <span class="truncate">${escapeHtml(item.meetingPoint)}</span>
+        </div>` : ''}
         ${isFreshNeighbor ? `
         <div class="rounded-xl px-3 py-2 mb-2.5 bg-[#fff6d6] border border-[#f5b800]/50 text-[#18181b] text-[11.5px] font-semibold flex items-center gap-2">
           <i data-lucide="info" class="w-4 h-4 text-[#b45309] flex-shrink-0"></i>
           <span>Yeni komşu · İlk teslimde ortak ve aydınlık alan tercih edin.</span>
         </div>` : ''}
-        <div class="rounded-xl p-2.5 mb-2.5 border border-[#18181b]/15 bg-[#f8f8f6] flex items-center justify-between gap-2">
-          <div class="text-[11.5px] font-bold text-[#18181b] leading-tight">
-            ${okMarked ? '✓ Güvendeyim işaretlendi' : 'Buluşmada her şey yolunda mı?'}
+        <div class="rounded-xl p-2.5 mb-2.5 border border-[#18181b]/15 bg-[#f8f8f6] space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-[11.5px] font-bold text-[#18181b] leading-tight">
+              ${okMarked ? '✓ Güvendeyim işaretlendi' : 'Buluşmada her şey yolunda mı?'}
+            </div>
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              ${okMarked ? '' : `<button type="button" data-checkin-ok="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-[#2f6f4e] text-white text-[11px] font-extrabold active:scale-95">✓ Güvendeyim</button>`}
+              <button type="button" data-open-sos="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-[#b42318] text-white text-[11px] font-extrabold active:scale-95">Acil Yardım</button>
+            </div>
           </div>
-          <div class="flex items-center gap-1.5 flex-shrink-0">
-            ${okMarked ? '' : `<button type="button" data-checkin-ok="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-[#2f6f4e] text-white text-[11px] font-extrabold active:scale-95">✓ Güvendeyim</button>`}
-            <button type="button" data-open-sos="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-[#b42318] text-white text-[11px] font-extrabold active:scale-95">Acil Yardım</button>
+          <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[#18181b]/10">
+            <span class="text-[10.5px] font-semibold text-[#525b55]">${timerActive ? '⏱ Güvenlik sayacı aktif: ' + formatSafetyRemaining(timerEnd) : 'İstersen ayrılış kontrol sayacı başlat:'}</span>
+            ${timerActive
+              ? `<button type="button" data-clear-safety-timer="${escapeHtml(item.id)}" class="px-2 py-0.5 rounded-lg bg-[#2f6f4e] text-white text-[10.5px] font-extrabold active:scale-95">✓ Ayrıldım</button>`
+              : `<button type="button" data-start-safety-timer="${escapeHtml(item.id)}" class="px-2 py-0.5 rounded-lg bg-[#fff6d6] border border-[#f5b800]/60 text-[#18181b] text-[10.5px] font-extrabold active:scale-95">⏱ 15 dk</button>`}
           </div>
         </div>
         <div class="card p-3.5 mb-3">
@@ -4767,6 +4789,95 @@
       }
     }
 
+
+    // === v87: Ters PIN (Sessiz Zorlama), Güvenli Ayrıldım Sayacı & Güvenli Nokta ===
+    function isReverseDuressPin(entered, expected) {
+      const a = String(entered || '').trim();
+      const b = String(expected || '').trim();
+      if (a.length !== 4 || b.length !== 4 || !/^\d{4}$/.test(a) || !/^\d{4}$/.test(b)) return false;
+      if (a === b) return false; // palindrome safety: normal match wins
+      return a === b.split('').reverse().join('');
+    }
+    const DURESS_LAST_KEY = 'varmi_duress_last_v1';
+    function triggerSilentDuressAlert(item, stage) {
+      try {
+        localStorage.setItem(DURESS_LAST_KEY, JSON.stringify({ id: item && item.id, stage, at: Date.now() }));
+      } catch (e) {}
+      if (item && typeof submitReportDb === 'function') {
+        submitReportDb(item, 'Sessiz Zorlama / Ters PIN Uyarısı (' + stage + ')');
+      }
+      // Discreet calm feedback so any coercing viewer sees nothing unusual
+      showToast('İşlem alındı ✓');
+      activeModal = null;
+      render();
+    }
+
+    const SAFETY_TIMER_KEY = 'varmi_safety_timer_v1';
+    function getSafetyTimer(reqId) {
+      try {
+        const all = JSON.parse(localStorage.getItem(SAFETY_TIMER_KEY) || '{}');
+        const ts = Number(all[String(reqId)] || 0);
+        return ts > 0 ? ts : 0;
+      } catch (e) { return 0; }
+    }
+    function startSafetyTimer(reqId, minutes) {
+      const mins = Number(minutes || 15);
+      try {
+        const all = JSON.parse(localStorage.getItem(SAFETY_TIMER_KEY) || '{}');
+        all[String(reqId)] = Date.now() + mins * 60 * 1000;
+        localStorage.setItem(SAFETY_TIMER_KEY, JSON.stringify(all));
+      } catch (e) {}
+      showToast('⏱ ' + mins + ' dk güvenlik sayacı başladı. Ayrılınca işaretlemeyi unutma.');
+      renderModal();
+    }
+    function clearSafetyTimer(reqId) {
+      try {
+        const all = JSON.parse(localStorage.getItem(SAFETY_TIMER_KEY) || '{}');
+        delete all[String(reqId)];
+        localStorage.setItem(SAFETY_TIMER_KEY, JSON.stringify(all));
+      } catch (e) {}
+      showToast('✓ Güvenli ayrıldın olarak kaydedildi');
+      renderModal();
+    }
+    function checkExpiredSafetyTimers() {
+      let all = {};
+      try { all = JSON.parse(localStorage.getItem(SAFETY_TIMER_KEY) || '{}'); } catch (e) { return; }
+      const now = Date.now();
+      let expiredId = '';
+      for (const [id, ts] of Object.entries(all)) {
+        if (Number(ts) > 0 && Number(ts) <= now) {
+          expiredId = id;
+          delete all[id];
+          break;
+        }
+      }
+      if (expiredId) {
+        try { localStorage.setItem(SAFETY_TIMER_KEY, JSON.stringify(all)); } catch (e) {}
+        showToast('⚠️ Güvenlik süresi doldu! Acil yardım ekranı açılıyor.');
+        activeModal = { type: 'sos', id: expiredId };
+        renderModal();
+      }
+    }
+    function formatSafetyRemaining(endMs) {
+      const sec = Math.max(0, Math.ceil((endMs - Date.now()) / 1000));
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return m + ':' + String(s).padStart(2, '0');
+    }
+    function isSafeMeetingPoint(pt) {
+      const s = String(pt || '').toLowerCase();
+      return /(güvenlik|danışma|eczane|market|park|kafe|emanet)/.test(s);
+    }
+    if (typeof window !== 'undefined' && !window.__varmiSafetyTimerLoop) {
+      window.__varmiSafetyTimerLoop = setInterval(() => {
+        try { checkExpiredSafetyTimers(); } catch (e) {}
+      }, 15000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          try { checkExpiredSafetyTimers(); } catch (e) {}
+        }
+      });
+    }
     function formatRadiusLabel(r) {
       return Number(r) >= 1000 ? (Number(r) / 1000) + ' km' : Number(r) + ' m';
     }
@@ -6146,7 +6257,7 @@
         <button type="button" data-open-guide-whatsnew="1" class="card w-full mt-2 px-4 py-3 flex items-center justify-between text-left active:scale-[0.99] transition">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-2 h-2 rounded-full bg-[#f5b800] flex-shrink-0"></span>
-            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Var mı? v86 · Yenilikler</span>
+            <span class="text-[12.5px] font-extrabold text-[#18181b] truncate">Var mı? v87 · Yenilikler</span>
           </div>
           <span class="text-[11.5px] font-bold text-[#71717a] flex-shrink-0">Gör ›</span>
         </button>
@@ -6402,7 +6513,7 @@
                       <div class="flex items-center justify-between gap-2">
                         <label class="btn-soft px-3 py-1.5 text-[12px] cursor-pointer">
                           Değiştir
-                          <input id="offer-photo-input" type="file" accept="image/*" class="hidden" />
+                          <input id="offer-photo-input" type="file" accept="image/*" capture="environment" class="hidden" />
                         </label>
                         <button id="offer-photo-clear" type="button" class="px-3 py-1.5 rounded-xl bg-[#fef3f2] text-[#b42318] text-[12px] font-semibold">Kaldır</button>
                       </div>
@@ -6410,9 +6521,9 @@
                   ` : `
                     <label class="flex flex-col items-center justify-center gap-1.5 border-2 border-dashed border-black/15 rounded-2xl py-7 px-4 text-center cursor-pointer bg-[#f7f5f0]">
                       <i data-lucide="camera" class="w-6 h-6 text-[#2f6f4e]"></i>
-                      <span class="text-[13px] font-bold text-[#1c2520]">Fotoğraf Çek veya Galeriden Seç</span>
-                      <span class="text-[11px] text-[#66706a]">Vida, uç, boyut veya model net görünsün</span>
-                      <input id="offer-photo-input" type="file" accept="image/*" class="hidden" />
+                      <span class="text-[13px] font-bold text-[#1c2520]">Canlı Kamera ile Fotoğraf Çek</span>
+                      <span class="text-[11px] text-[#66706a]">Canlı çekim: Eşyanın yanında elin veya kısa not görünsün</span>
+                      <input id="offer-photo-input" type="file" accept="image/*" capture="environment" class="hidden" />
                     </label>
                   `}
                 </div>
@@ -6694,7 +6805,7 @@
                   <i data-lucide="help-circle" class="w-5 h-5 text-[#2f6f4e]"></i>
                   <div>
                     <h2 class="text-[17px] font-extrabold leading-tight">Nasıl Kullanılır?</h2>
-                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v86)</p>
+                    <p class="text-[11px] text-[#66706a]">Var mı? güncel özellik rehberi (v87)</p>
                   </div>
                 </div>
                 <button type="button" data-close-modal="btn" class="w-8 h-8 rounded-full bg-[#ece8df] flex items-center justify-center flex-shrink-0">
@@ -6703,8 +6814,8 @@
               </div>
               <div class="space-y-2.5 text-[12px] leading-snug max-h-[65vh] overflow-y-auto pr-0.5">
                 <div class="rounded-2xl p-3 bg-[#1d392d] text-white">
-                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v86)</div>
-                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Kişisel Veri Kalkanı:</strong> Açık ilanlarda TC kimlik, telefon, e-posta ve daire/adres ifşası engellenir; sohbette gönderim öncesi onay sorulur.<br/>• <strong>Sohbet Taciz &amp; Hız Freni:</strong> Hakaret/tehdit mesajları engellenir (3. tekrarda otomatik bildirim), dakikada en fazla 8 mesaj sınırı çalışır.<br/>• <strong>Güvende misin? &amp; Yeni Komşu Notu:</strong> Buluşma sırasında tek dokunuşla <em>Güvendeyim / Acil Yardım</em> kartı ve ilk paylaşımlarda nazik uyarı görünür.<br/>• <strong>İntikam Şikâyeti Freni:</strong> Aynı komşuya 24 saatte 1, toplamda günde 3 şikâyet sınırı ile haksız raporlama önlenir.</div>
+                  <div class="text-[11px] font-extrabold text-[#f5b800] uppercase tracking-wider mb-1">✨ Bu Sürümde Ne Yeni? (v87)</div>
+                  <div class="text-[11.5px] text-white/90 leading-snug">• <strong>Ters PIN (Sessiz Zorlama Kodu):</strong> Baskı altında teslim/iade kodunun tersini girersen ekranda normal <em>İşlem alındı ✓</em> görünür; arka planda sessiz bildirim kaydedilir.<br/>• <strong>Canlı Kamera Önceliği:</strong> Eşya fotoğrafında doğrudan kamera açılır (galeri/stok foto yerine canlı çekim ipucuyla).<br/>• <strong>15 dk Güvenli Ayrıldım Sayacı:</strong> Buluşmada isteğe bağlı geri sayım; süre dolduğunda <em>Ayrıldım</em> denmezse acil yardım ekranı açılır.<br/>• <strong>Güvenli Nokta Etiketleri:</strong> Site Güvenlik, Eczane Önü, Market Girişi, Ana Park Girişi gibi kamusal buluşma noktaları belirginleştirildi.</div>
                 </div>
                 <div class="card p-3">
                   <div class="font-bold text-[#1c2520] mb-0.5">1. Eşya Sor &amp; Hızlı Şablonlar</div>
@@ -7876,7 +7987,12 @@
             showToast('Güvenli veriş kodu bulunamadı. Lütfen talebi yenile.');
             return;
           }
-          const okPin = Boolean(inp && inp.value.trim() === String(item.pin).trim());
+          const enteredPin = inp ? inp.value.trim() : '';
+          if (isReverseDuressPin(enteredPin, item.pin)) {
+            triggerSilentDuressAlert(item, 'Teslim');
+            return;
+          }
+          const okPin = Boolean(enteredPin === String(item.pin).trim());
           recordPinResult(reqId, okPin);
           if (!okPin) return;
           item.status = 'borrowed';
@@ -7923,6 +8039,10 @@
             return;
           }
           const entered = (pinInp ? pinInp.value.trim() : '');
+          if (isReverseDuressPin(entered, item.returnPin)) {
+            triggerSilentDuressAlert(item, 'İade');
+            return;
+          }
           const okRetPin = entered === String(item.returnPin).trim();
           recordPinResult(reqId, okRetPin);
           if (!okRetPin) return;
@@ -10351,6 +10471,20 @@
         e.preventDefault();
         e.stopPropagation();
         markCheckinOk(okBtn.getAttribute('data-checkin-ok'));
+        return;
+      }
+      const stTimerBtn = e.target && e.target.closest ? e.target.closest('[data-start-safety-timer]') : null;
+      if (stTimerBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        startSafetyTimer(stTimerBtn.getAttribute('data-start-safety-timer'), 15);
+        return;
+      }
+      const clTimerBtn = e.target && e.target.closest ? e.target.closest('[data-clear-safety-timer]') : null;
+      if (clTimerBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        clearSafetyTimer(clTimerBtn.getAttribute('data-clear-safety-timer'));
         return;
       }
       const repBtn = e.target && e.target.closest ? e.target.closest('[data-repeat-title]') : null;
